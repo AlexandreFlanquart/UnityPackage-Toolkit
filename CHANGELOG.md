@@ -2,6 +2,8 @@
 
 ### Added
 - Add `SoundSO.PlayUI()`, callable from any UnityEvent (button click, toggle, slider, Event Trigger) to play the sound on the UI group
+- `SafeAreaFitter`: add `Minimum Margin` (comfort margin per edge, in canvas units, applied as max(system inset, value)) and `Symmetric Sides` (larger side margin on both sides). Defaults keep the plain safe area
+- `SafeAreaFitter` computes its layout in `Start` (after the CanvasScaler) and re-applies it when `Screen.safeArea`, the resolution or the canvas scale changes
 - Sample: `AudioExampleScene` also shows `OneShotSound` (random variant on click), a 3D sound played by code at a position, and a toggle playing a sound with `SoundSO.PlayUI` from its event
 
 ### Removed
