@@ -46,6 +46,13 @@ namespace MyUnityPackage.Toolkit
                  "before a 'first time' tutorial decides to play.")]
         [SerializeField] private bool waitForSeenRestore;
 
+        [Tooltip("Camera projecting world targets. Empty = Camera.main.")]
+        [SerializeField] private Camera worldCamera;
+
+        [Tooltip("Optional animated tapping hand, shown on the target of the steps that ask for it. " +
+                 "Must be a sibling of the mask (same parent); its pivot is the fingertip.")]
+        [SerializeField] private RectTransform hand;
+
         private struct PendingTutorial
         {
             public TutorialSequence Sequence;
@@ -66,6 +73,9 @@ namespace MyUnityPackage.Toolkit
         private float _bubbleAlpha;
         private Button _listenedButton;
         private bool _seenRestored;
+        private TutorialAdvance _tapAdvance;  // TapTarget/TapAnywhere when the step waits for a polled tap, else NextButton
+        private bool _tapPressed;             // a valid press (on the target / outside the UI) started during this step
+        private bool _pointerDown;            // pointer state seen at the previous poll
 
         /// <summary>Raised when a tutorial starts, with its id.</summary>
         public event Action<string> TutorialStarted;
@@ -86,6 +96,7 @@ namespace MyUnityPackage.Toolkit
         {
             ServiceLocator.AddService<TutorialManager>(gameObject, true);
 
+            spotlightMask.WorldCamera = worldCamera;
             spotlightMask.HoleClicked += OnHoleClicked;
             bubble.NextClicked += Next;
             bubble.SkipClicked += Skip;
@@ -127,7 +138,83 @@ namespace MyUnityPackage.Toolkit
                 spotlightMask.Tick(deltaTime);
                 PlaceBubble();
                 FadeInBubble(deltaTime);
+                PlaceHand();
+                PollTap();
             }
+        }
+
+        // LateUpdate runs after the EventSystem: the tap has already reached the target (UI Button, world object)
+        // or the game before the next step's mask appears.
+        private void PollTap()
+        {
+            if (!ReadPointer(out bool down, out bool pressedThisFrame, out bool releasedThisFrame, out Vector2 position)) return;
+
+            // Down/up transitions seen from frame to frame work whatever the input update mode (dynamic, fixed,
+            // manual); the "this frame" flags also catch a tap shorter than a frame.
+            bool pressed = (down && !_pointerDown) || pressedThisFrame;
+            bool released = (!down && _pointerDown) || releasedThisFrame;
+            _pointerDown = down;
+            if (_tapAdvance == TutorialAdvance.NextButton) return;
+
+            // Judged where the press lands (where the player aimed, before a following camera moves the hole), but
+            // advanced on release so the target still receives its click. Only a tap started during this step
+            // counts: the release of the click that showed it must not skip it.
+            if (pressed)
+            {
+                _tapPressed = _tapAdvance == TutorialAdvance.TapTarget
+                    ? spotlightMask.ContainsScreenPoint(position, GetUICamera())
+                    : !UIPointer.IsOverUI(position);
+            }
+            if (!released || !_tapPressed) return;
+            _tapPressed = false;
+            Next();
+        }
+
+        private static bool ReadPointer(out bool down, out bool pressedThisFrame, out bool releasedThisFrame, out Vector2 position)
+        {
+#if MUP_INPUTSYSTEM && ENABLE_INPUT_SYSTEM
+            // Pointer covers mouse, touch and pen.
+            UnityEngine.InputSystem.Pointer pointer = UnityEngine.InputSystem.Pointer.current;
+            down = pointer != null && pointer.press.isPressed;
+            pressedThisFrame = pointer != null && pointer.press.wasPressedThisFrame;
+            releasedThisFrame = pointer != null && pointer.press.wasReleasedThisFrame;
+            position = pointer != null ? pointer.position.ReadValue() : default;
+            return pointer != null;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            // Touches are simulated as mouse button 0 by default.
+            down = Input.GetMouseButton(0);
+            pressedThisFrame = Input.GetMouseButtonDown(0);
+            releasedThisFrame = Input.GetMouseButtonUp(0);
+            position = Input.mousePosition;
+            return true;
+#else
+            down = pressedThisFrame = releasedThisFrame = false;
+            position = default;
+            return false;
+#endif
+        }
+
+        private Camera GetUICamera()
+        {
+            Canvas root = spotlightMask.canvas != null ? spotlightMask.canvas.rootCanvas : null;
+            return root == null || root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
+        }
+
+        // Fingertip on the hole's center (plus the step offset), shown once the hole has reached its target.
+        private void PlaceHand()
+        {
+            if (hand == null) return;
+
+            TutorialStep step = _sequence.Steps[_stepIndex];
+            bool show = step.ShowHand && !spotlightMask.IsMoving;
+            if (hand.gameObject.activeSelf != show) hand.gameObject.SetActive(show);
+            if (!show) return;
+
+            var parent = hand.parent as RectTransform;
+            if (parent == null) return;
+
+            Vector2 center = spotlightMask.HasHole ? MaskRectToParent(spotlightMask.TargetHole, parent).center : parent.rect.center;
+            hand.localPosition = center + step.HandOffset;
         }
 
         // Hidden while the hole travels, then faded in at its final place: the bubble never slides.
@@ -259,19 +346,31 @@ namespace MyUnityPackage.Toolkit
 
             if (step.Target != null) spotlightMask.SetTarget(step.Target, step.Padding, first);
             else spotlightMask.ClearTarget();
+            spotlightMask.Dim = step.DimScreen;
 
-            bool waitClick = step.WaitForTargetClick && ListenTargetButton(step.Target);
-            spotlightMask.PassThroughHole = waitClick;
+            TutorialAdvance advance = step.AdvanceOn;
+            if (advance == TutorialAdvance.TapTarget && step.Target == null)
+            {
+                MUPLogger.Warning($"TutorialManager: '{_sequence.Id}' step {index} waits for a tap on its target but has none, Next is used instead.", _sequence);
+                advance = TutorialAdvance.NextButton;
+            }
+
+            // TapTarget: a target Button is listened to, any other target (world object, plain UI) is polled.
+            spotlightMask.PassThroughHole = advance == TutorialAdvance.TapTarget;
+            bool listensButton = advance == TutorialAdvance.TapTarget && ListenTargetButton(step.Target);
+            _tapAdvance = listensButton ? TutorialAdvance.NextButton : advance;
+            _tapPressed = false;
 
             _currentVoice = step.Voice;
             bubble.SetTexts(null, Localize(step.Text, step.LocalizationTerm));
-            bubble.SetButtons(!waitClick, allowSkip, false, CanPlayVoice());
+            bubble.SetButtons(advance == TutorialAdvance.NextButton, allowSkip, false, CanPlayVoice());
             SetStepCounter(steps, index);
             bubble.Show();
             _bubbleAlpha = 0f;
             bubble.SetAlpha(0f);
             LayoutRebuilder.ForceRebuildLayoutImmediate(bubble.RectTransform);
             PlaceBubble();
+            PlaceHand();
             if (autoPlayVoice) PlayVoice();
 
             MUPLogger.Info($"TutorialManager: '{_sequence.Id}' step {index + 1}/{steps.Count}.", _sequence);
@@ -303,6 +402,7 @@ namespace MyUnityPackage.Toolkit
             TutorialStarted?.Invoke(tutorialPanel.Id);
 
             spotlightMask.ClearTarget();
+            spotlightMask.Dim = true;
             spotlightMask.gameObject.SetActive(true);
 
             _currentVoice = tutorialPanel.Voice;
@@ -347,6 +447,8 @@ namespace MyUnityPackage.Toolkit
             _sequence = null;
             _panel = null;
             _currentVoice = null;
+            _tapAdvance = TutorialAdvance.NextButton;
+            _tapPressed = false;
             HideAll();
         }
 
@@ -356,6 +458,7 @@ namespace MyUnityPackage.Toolkit
             spotlightMask.gameObject.SetActive(false);
             bubble.Hide();
             panel.Hide();
+            if (hand != null) hand.gameObject.SetActive(false);
         }
 
         // Bubble next to the hole's destination (not the animated hole, so the side never flips mid-move),
@@ -396,14 +499,12 @@ namespace MyUnityPackage.Toolkit
             if (_sequence != null) Next();
         }
 
-        private bool ListenTargetButton(RectTransform target)
+        // A UI Button target advances on its own onClick (only a real click counts, not one on a disabled button).
+        private bool ListenTargetButton(Transform target)
         {
-            Button button = target != null ? target.GetComponent<Button>() : null;
-            if (button == null)
-            {
-                MUPLogger.Warning($"TutorialManager: '{_sequence.Id}' step {_stepIndex} waits for a target click but its target has no Button, Next is used instead.", _sequence);
-                return false;
-            }
+            Button button = target.GetComponent<Button>();
+            if (button == null) return false;
+
             _listenedButton = button;
             _listenedButton.onClick.AddListener(Next);
             return true;

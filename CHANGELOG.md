@@ -1,6 +1,11 @@
 ## [Unreleased]
 
 ### Added
+- Add the tutorial system (`Docs/TutorialSystem.md`): `TutorialManager` on the new `TutorialCanvas` prefab, `TutorialSequence` (spotlight: a rounded, framed hole glides to each target, then an auto-placed bubble fades in with a "2/5" step counter; optional click on the real button) and `TutorialPanel` (first-visit panel with title, text, image or video, voice). One tutorial at a time, string ids for the seen list, saved by the game through `SeenChanged` / `SetSeen`
+- Add EditMode tests (`Tests/Editor`) for the bubble placement
+- Sample: `TutorialScene` with a menu spotlight, a shop first-visit panel and `TutorialSaveExample` (seen list in PlayerPrefs)
+- Tutorial gameplay steps: a step target can be a world `Transform` (its Renderer or Collider2D bounds projected by `TutorialManager.worldCamera`), `dimScreen` (off = nothing dimmed or blocked, e.g. "tap the map"), an animated tapping hand on the target (`showHand`, `handOffset`, `Hand` node of `TutorialCanvas`) and `advanceOn`: `NextButton`, `TapTarget` (the tap goes through the hole to a UI Button or a world object) or `TapAnywhere` (any tap that reaches the game). Steps chain on the player's tap itself, without waiting for the action it starts. Taps are read from the Input System when present (optional reference, `MUP_INPUTSYSTEM`), otherwise from the legacy Input
+- Add `UIPointer.IsOverUI(screenPosition)`: true when a UI Graphic catches the position (world objects reached through a Physics(2D)Raycaster do not count). Safe to call from an Input System callback
 - Add `SoundSO.PlayUI()`, callable from any UnityEvent (button click, toggle, slider, Event Trigger) to play the sound on the UI group
 - `SafeAreaFitter`: add `Minimum Margin` (comfort margin per edge, in canvas units, applied as max(system inset, value)) and `Symmetric Sides` (larger side margin on both sides). Defaults keep the plain safe area
 - `SafeAreaFitter` computes its layout in `Start` (after the CanvasScaler) and re-applies it when `Screen.safeArea`, the resolution or the canvas scale changes

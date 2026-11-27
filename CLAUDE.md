@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Namespace:** `MyUnityPackage.Toolkit`
 - **Assembly:** `MyUnityPackage.Toolkit` (`Runtime/MyUnityPackage.Toolkit.asmdef`)
 - **Min Unity version:** 6000.0
-- **No external mandatory dependencies** — I2 Localization is optional (see below)
+- **No external mandatory dependencies** — I2 Localization and the Input System are optional (see below)
 
 ## Project layout
 
@@ -18,13 +18,19 @@ Runtime/Scripts/
 ├── Managers/        AudioManager*, MusicManager, SFXManager, VoiceManager,
 │                    AudioFocusHandler
 ├── Audio/           AudioUpdater, VoiceAgent, RandomIntervalSound, OneShotSound, SoundHandle
-├── UI/              CanvasHelper, UI_Base
+├── UI/              CanvasHelper, UI_Base, SafeAreaFitter, UIPointer*
+├── Tutorial/        TutorialManager, TutorialSequence, TutorialStep, TutorialPanel,
+│                    TutorialPopup, SpotlightMask, TutorialLayout*
 ├── ObjectPool/      MUP_ObjectPool, MUP_ObjectPoolLocator
 ├── Localization/    LanguageSwitcher (#if I2LOC_PRESENT)
 ├── Utils/           MUPLogger*, TimerHandler, SceneLoader, ProjectVersionDisplay
 └── ScriptableObjects/
     ├── AudioConfig/    AudioConfigSO (mixer, default groups and volumes)
     └── Sound/          SoundSO (sound asset: variants, randomisation, limits), VoiceLineSO (localized voice line)
+Runtime/Prefabs/     TutorialCanvas (default look; games restyle it through a prefab variant)
+Runtime/Animations/  TutorialHandTap + TutorialHand controller (tapping hand of the prefab, unscaled time)
+Runtime/Sprites/     TutorialRoundedRect (9-sliced, used by the prefab), TutorialHand (pivot on the fingertip), TutorialRipple
+Tests/Editor/        EditMode tests (TutorialLayout)
 Samples~/Scripts/    Usage examples — do not treat as authoritative architecture
 Docs/                Human-readable docs per system
 ```
@@ -52,6 +58,9 @@ MUPLogger.Info("debug", editorOnly: true); // stripped from builds
 
 ### Optional I2 Localization
 The define `I2LOC_PRESENT` is set automatically via `versionDefines` in the asmdef when the `I2.Loc` assembly is present in the project. Guard all I2 code with `#if I2LOC_PRESENT`. Do **not** add `I2.Loc` to `references` in the asmdef.
+
+### Optional Input System
+The asmdef references `Unity.InputSystem` by GUID and defines `MUP_INPUTSYSTEM` through `versionDefines` when `com.unity.inputsystem` is installed. Guard Input System code with `#if MUP_INPUTSYSTEM && ENABLE_INPUT_SYSTEM` and give an `#elif ENABLE_LEGACY_INPUT_MANAGER` fallback (see `TutorialManager.ReadPointer`).
 
 ## Audio system architecture
 
@@ -98,6 +107,21 @@ when reused — do this on get, not in `Awake`/`OnEnable` (pooled instances only
 
 - `UI_Base` — abstract base for all canvases; exposes `Show()` / `Hide()` / `IsVisible` via `CanvasHelper` (fetched in `Awake`, not `Start`).
 - `CanvasHelper` — requires `Canvas` + `CanvasGroup` on the same GameObject; toggles both `enabled` and `interactable`/`blocksRaycasts` together, always explicitly on `Awake` (not just when `hideOnStart` is true) so the two never start out of sync.
+
+## Tutorial system
+
+Full reference: `Docs/TutorialSystem.md`.
+
+- Content lives on **scene components** on the screen root (`TutorialSequence` for the spotlight, `TutorialPanel` for the first-visit panel), not in ScriptableObjects: steps reference scene `RectTransform`s directly.
+- `TutorialManager` (ServiceLocator, on the `TutorialCanvas` prefab) plays one tutorial at a time from a queue; the seen check runs when a request's turn comes. A tutorial whose owner is disabled/destroyed is interrupted and not marked as seen.
+- Seen list = `HashSet<string>` of ids, in memory only: the game restores with `SetSeen` (no event) and saves on `SeenChanged` (same pattern as `AudioManager.VolumeChanged`). `waitForSeenRestore` holds the queue until the first `SetSeen`.
+- `SpotlightMask` is a `Graphic` (with `[RequireComponent(typeof(CanvasRenderer))]`: uGUI 2.0's `Graphic` no longer adds it) drawing the dim as a mesh around a rounded hole, plus a frame (no stencil, no third-party Unmask), and an `ICanvasRaycastFilter`. The manager drives it with `Tick()` in its `LateUpdate`.
+- The bubble is placed from `mask.TargetHole` (destination), never from the animated `mask.Hole`: otherwise it slides and its Auto side flips mid-move. It stays at alpha 0 while `mask.IsMoving`, then fades in (`TutorialPopup.SetAlpha`, CanvasGroup).
+- Bubble placement is pure logic in `TutorialLayout` (static, tested): change it there and extend `Tests/Editor/TutorialLayoutTests`.
+- The manager stops only voices it started (`VoiceManager.PlayId`).
+- Gameplay steps: `TutorialStep.target` is a `Transform` — a RectTransform under a Canvas takes the UI path, anything else is a world target whose Renderer/Collider2D bounds `SpotlightMask` projects with `WorldCamera`. `SpotlightMask.Dim = false` draws nothing and lets every ray through, but keeps computing the hole (bubble and hand placement).
+- `advanceOn` `TapTarget` (non-Button target) / `TapAnywhere` are polled in `LateUpdate` (after the EventSystem, so the target already got its click): judged at **press** (inside the hole / not `UIPointer.IsOverUI`), advanced on **release**. Press/release come from frame-to-frame state transitions plus the "this frame" flags — `wasPressedThisFrame` alone misses presses processed outside the frame loop (fixed update mode, the CLI's `simulate_pointer`).
+- The tutorial never freezes gameplay itself: a dimmed step blocks taps only for world input that checks `UIPointer.IsOverUI` (the Controller's click-to-move does).
 
 ## Timer system
 

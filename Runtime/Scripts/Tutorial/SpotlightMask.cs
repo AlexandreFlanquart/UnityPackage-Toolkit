@@ -8,8 +8,9 @@ namespace MyUnityPackage.Toolkit
     /// <summary>
     /// Full-screen dim layer with a rectangular hole around a target, drawn as a mesh (no stencil, no shader).
     /// Blocks every click outside the hole. A click inside the hole raises <see cref="HoleClicked"/>, or reaches
-    /// the element underneath when <see cref="PassThroughHole"/> is set. Driven by <see cref="TutorialManager"/>:
-    /// stretch it over its whole canvas.
+    /// the element underneath when <see cref="PassThroughHole"/> is set. The target is a UI RectTransform or a world
+    /// Transform projected by <see cref="WorldCamera"/>. With <see cref="Dim"/> off, nothing is drawn or blocked but the
+    /// hole is still computed. Driven by <see cref="TutorialManager"/>: stretch it over its whole canvas.
     /// </summary>
     // uGUI 2.0's Graphic no longer requires a CanvasRenderer: each concrete Graphic declares it (like Image).
     [RequireComponent(typeof(CanvasRenderer))]
@@ -29,8 +30,12 @@ namespace MyUnityPackage.Toolkit
 
         private const int CornerSegments = 8;
 
-        private RectTransform _target;
+        private Transform _target;
+        private RectTransform _uiTarget;     // _target when it is a RectTransform under a Canvas, else null
+        private Renderer _worldRenderer;     // bounds source of a world target
+        private Collider2D _worldCollider;   // fallback bounds source of a world target without Renderer
         private float _padding;
+        private bool _dim = true;
         private bool _hasHole;
         private Rect _hole;
         private Rect _targetHole;
@@ -45,6 +50,24 @@ namespace MyUnityPackage.Toolkit
         /// <summary>When true, clicks inside the hole reach the element underneath instead of this layer.</summary>
         public bool PassThroughHole { get; set; }
 
+        /// <summary>Camera projecting world targets. Null = <see cref="Camera.main"/>.</summary>
+        public Camera WorldCamera { get; set; }
+
+        /// <summary>
+        /// When false, nothing is drawn and every click goes through (the hole is still computed, so the bubble
+        /// and the hand keep their place).
+        /// </summary>
+        public bool Dim
+        {
+            get => _dim;
+            set
+            {
+                if (_dim == value) return;
+                _dim = value;
+                SetVerticesDirty();
+            }
+        }
+
         /// <summary>True while a hole is drawn.</summary>
         public bool HasHole => _hasHole;
 
@@ -57,10 +80,16 @@ namespace MyUnityPackage.Toolkit
         /// <summary>True while the hole travels from one target to the next.</summary>
         public bool IsMoving => _hasHole && _moveTime < moveDuration;
 
-        /// <summary>Moves the hole onto <paramref name="target"/>, animated unless <paramref name="instant"/>.</summary>
-        public void SetTarget(RectTransform target, float padding, bool instant)
+        /// <summary>
+        /// Moves the hole onto <paramref name="target"/> (UI RectTransform or world Transform), animated unless
+        /// <paramref name="instant"/>.
+        /// </summary>
+        public void SetTarget(Transform target, float padding, bool instant)
         {
             _target = target;
+            _uiTarget = target is RectTransform rect && rect.GetComponentInParent<Canvas>() != null ? rect : null;
+            _worldRenderer = _uiTarget == null && target != null ? target.GetComponentInChildren<Renderer>() : null;
+            _worldCollider = _uiTarget == null && target != null && _worldRenderer == null ? target.GetComponentInChildren<Collider2D>() : null;
             _padding = padding;
             if (!TryGetTargetRect(out Rect targetRect)) return;
 
@@ -83,6 +112,9 @@ namespace MyUnityPackage.Toolkit
         public void ClearTarget()
         {
             _target = null;
+            _uiTarget = null;
+            _worldRenderer = null;
+            _worldCollider = null;
             _hasHole = false;
             PassThroughHole = false;
             SetVerticesDirty();
@@ -110,31 +142,64 @@ namespace MyUnityPackage.Toolkit
             }
         }
 
-        // The target can live on another canvas (Overlay or Camera): go through screen space.
+        // The target can live on another canvas (Overlay or Camera) or in the world: go through screen space.
         private bool TryGetTargetRect(out Rect rect)
         {
             rect = default;
             if (_target == null) return false;
 
-            Camera targetCamera = GetCanvasCamera(_target.GetComponentInParent<Canvas>());
             Camera ownCamera = GetCanvasCamera(canvas);
-            _target.GetWorldCorners(_corners);
-
             Vector2 min = new Vector2(float.MaxValue, float.MaxValue);
             Vector2 max = new Vector2(float.MinValue, float.MinValue);
-            for (int i = 0; i < 4; i++)
+
+            if (_uiTarget != null)
             {
-                Vector2 screenPoint = RectTransformUtility.WorldToScreenPoint(targetCamera, _corners[i]);
-                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, screenPoint, ownCamera, out Vector2 local))
+                Camera targetCamera = GetCanvasCamera(_uiTarget.GetComponentInParent<Canvas>());
+                _uiTarget.GetWorldCorners(_corners);
+                for (int i = 0; i < 4; i++)
                 {
-                    return false;
+                    Vector2 screenPoint = RectTransformUtility.WorldToScreenPoint(targetCamera, _corners[i]);
+                    if (!Encapsulate(screenPoint, ownCamera, ref min, ref max)) return false;
                 }
-                min = Vector2.Min(min, local);
-                max = Vector2.Max(max, local);
+            }
+            else
+            {
+                Camera worldCamera = WorldCamera != null ? WorldCamera : Camera.main;
+                if (worldCamera == null) return false;
+
+                // The 8 corners of the world bounds (a flat 2D sprite just gives duplicates).
+                Bounds bounds = GetWorldBounds();
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = bounds.center + Vector3.Scale(bounds.extents,
+                        new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                    Vector3 screenPoint = worldCamera.WorldToScreenPoint(corner);
+                    if (screenPoint.z < 0f) return false; // behind the camera
+                    if (!Encapsulate(screenPoint, ownCamera, ref min, ref max)) return false;
+                }
             }
 
             rect = Rect.MinMaxRect(min.x - _padding, min.y - _padding, max.x + _padding, max.y + _padding);
             return true;
+        }
+
+        private bool Encapsulate(Vector2 screenPoint, Camera ownCamera, ref Vector2 min, ref Vector2 max)
+        {
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, screenPoint, ownCamera, out Vector2 local))
+            {
+                return false;
+            }
+            min = Vector2.Min(min, local);
+            max = Vector2.Max(max, local);
+            return true;
+        }
+
+        // What the player sees of a world target: its first Renderer, else its first Collider2D, else its position.
+        private Bounds GetWorldBounds()
+        {
+            if (_worldRenderer != null) return _worldRenderer.bounds;
+            if (_worldCollider != null) return _worldCollider.bounds;
+            return new Bounds(_target.position, Vector3.zero);
         }
 
         private static Camera GetCanvasCamera(Canvas targetCanvas)
@@ -147,6 +212,8 @@ namespace MyUnityPackage.Toolkit
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
+            if (!_dim) return;
+
             Rect r = rectTransform.rect;
             Color32 dim = color;
             if (!_hasHole)
@@ -243,11 +310,21 @@ namespace MyUnityPackage.Toolkit
             vh.AddTriangle(start + 2, start + 3, start);
         }
 
-        /// <summary>Inside the hole, this layer lets the ray through only when <see cref="PassThroughHole"/> is set.</summary>
+        /// <summary>
+        /// Without <see cref="Dim"/>, every ray goes through. Inside the hole, the ray goes through only when
+        /// <see cref="PassThroughHole"/> is set.
+        /// </summary>
         public bool IsRaycastLocationValid(Vector2 screenPoint, Camera eventCamera)
         {
+            if (!_dim) return false;
             if (!_hasHole || !PassThroughHole) return true;
             return !IsInHole(screenPoint, eventCamera);
+        }
+
+        /// <summary>True if <paramref name="screenPoint"/> lies inside the current hole.</summary>
+        public bool ContainsScreenPoint(Vector2 screenPoint, Camera eventCamera)
+        {
+            return _hasHole && IsInHole(screenPoint, eventCamera);
         }
 
         /// <summary>Raises <see cref="HoleClicked"/> for a click inside the hole; clicks elsewhere are swallowed.</summary>

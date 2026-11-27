@@ -11,6 +11,7 @@ Detailed documentation for each system is available in the `Docs/` folder:
 
 - [Docs/AudioSystem.md](Docs/AudioSystem.md): `AudioConfigSO` and AudioMixer setup, `AudioManager` (Music / Voice / SFX bus volumes), `MusicManager` (simultaneous loops), `VoiceManager` / `VoiceAgent` (one voice at a time, localized `VoiceLineSO`), `SFXManager` (UI, 2D and 3D one-shots), `RandomIntervalSound`, `OneShotSound` and world sounds, `SoundSO` sound assets.
 - [Docs/UISystem.md](Docs/UISystem.md): UI canvas management helpers, base classes, and safe-area handling.
+- [Docs/TutorialSystem.md](Docs/TutorialSystem.md): spotlight tutorials (`TutorialSequence`) and first-visit panels (`TutorialPanel`) played by the `TutorialCanvas` prefab.
 - [Docs/ServiceLocator.md](Docs/ServiceLocator.md): ServiceLocator pattern, creation, and lifecycle of services.
 - [Docs/ObjectPool.md](Docs/ObjectPool.md): object pooling and a pool locator helper.
 - [Docs/MUPLogger.md](Docs/MUPLogger.md): logger setup, log level management, and Unity integrations.
@@ -44,6 +45,7 @@ To see the latest package updates, check out [CHANGELOG.md](CHANGELOG.md)!
 The package includes complete examples in the `Samples~` folder (import them from **Package Manager > UnityPackage-Toolkit > Samples**):
 - `AudioExampleScene`: two music loops with their own volume, the three voice triggers, overlapping UI clicks, a looping fire and a random bird around a movable listener, and the three bus sliders
 - `ObjectPoolScene`: object pooling in action
+- `TutorialScene`: a menu spotlight tutorial, a first-visit panel and saving the seen tutorials
 - UI prefabs and demo scripts
 
 ## Troubleshooting

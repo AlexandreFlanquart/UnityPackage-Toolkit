@@ -1,8 +1,8 @@
 # Tutorial System
 
-UI tutorials in two forms, played one at a time by a single manager:
+Tutorials in two forms, played one at a time by a single manager:
 
-- **Spotlight** ([`TutorialSequence`](../Runtime/Scripts/Tutorial/TutorialSequence.cs)): the screen is dimmed, a hole highlights one element at a time and a bubble explains it.
+- **Spotlight** ([`TutorialSequence`](../Runtime/Scripts/Tutorial/TutorialSequence.cs)): the screen is dimmed, a hole highlights one element at a time and a bubble explains it. Elements are UI or **world objects** (gameplay tutorials: "tap the map to move", "tap the chest"), and a step can wait for the player's real tap.
 - **Panel** ([`TutorialPanel`](../Runtime/Scripts/Tutorial/TutorialPanel.cs)): a large panel with a title, a text, an image or a video, shown the first time a screen opens.
 
 ---
@@ -29,14 +29,37 @@ No offsets to tune: the hole follows its target every frame (moving, animated, r
 
 | Step field | Role |
 |---|---|
-| `target` | Element to highlight. Empty = centered bubble without a hole (intro, conclusion). An **inactive** target skips the step (feature not unlocked yet...). |
+| `target` | Element to highlight: a UI `RectTransform`, or a world `Transform` (see *Gameplay tutorials*). Empty = centered bubble without a hole (intro, conclusion). An **inactive** target skips the step (feature not unlocked yet...). |
 | `text` / `localizationTerm` | Bubble text. The I2 term wins when I2 Localization is installed and the term exists. |
 | `voice` | Optional `VoiceLineSO`, read by the speaker button (or automatically, see `autoPlayVoice`). |
 | `bubbleSide` | `Auto` (most free space; ties: Bottom, Top, Right, Left) or a forced side, still clamped inside the screen. |
 | `padding` | Space around the target inside the hole. |
-| `waitForTargetClick` | Hides Next: the click goes through the hole to the target's own `Button`, and the step advances when the player uses it. Requires a `Button` on the target, otherwise Next is used. |
+| `advanceOn` | `NextButton`: the bubble's Next. `TapTarget`: Next is hidden, the tap goes through the hole to the target and advances the step (a target `Button` advances on its own `onClick`; any other target on a tap that starts inside the hole). `TapAnywhere`: Next is hidden, any tap that reaches the game (not caught by UI, the bubble included) advances the step. |
+| `dimScreen` | On (default): the screen is dimmed and taps outside the hole are blocked. Off: nothing is dimmed or blocked; the target still places the bubble and the hand. |
+| `showHand` / `handOffset` | Shows the animated tapping hand, fingertip on the target's center plus `handOffset` (canvas units). |
 
-Without `waitForTargetClick`, a click inside the hole acts as Next and never reaches the element. Clicks outside the hole are always blocked.
+With `NextButton`, a click inside the hole acts as Next and never reaches the element. With `dimScreen` on, clicks outside the hole are always blocked.
+
+A tap is judged where it **starts** (inside the hole, or outside the UI) and advances the step on **release**, so the target still receives its click and a camera that follows the player cannot move the hole away from the finger.
+
+---
+
+## 🎮 Gameplay tutorials (world targets)
+
+Steps chain **action after action**: a step advances on the player's tap itself, never at the end of the action it starts (the player walks while the next step shows). No gameplay code talks to the tutorial.
+
+- **World target**: any `Transform` outside a Canvas. The hole surrounds the bounds of its first `Renderer` (searched in children), else its first `Collider2D`, else its position, projected by `TutorialManager.worldCamera` (empty = `Camera.main`). It follows the object and the camera every frame. Point the target at the visual (e.g. the character's `Visual` child) rather than a root holding unrelated renderers.
+- **Freezing the player**: a dimmed step blocks every tap outside the hole, as long as the game's world input ignores taps caught by UI. The Controller's `ClickToMoveController2D` does it (`ignoreClicksOverUI`); a custom input checks [`UIPointer.IsOverUI`](../Runtime/Scripts/UI/UIPointer.cs) before acting. Without that check the dim layer is only visual: a click read straight from the Input System goes through every UI.
+- **Taps** are read from the Input System when the package is present (`MUP_INPUTSYSTEM`), otherwise from the legacy Input (touches simulate the mouse). The scene needs an `EventSystem`.
+
+Recipe — move, then harvest (click-to-move game):
+
+| Step | `target` | `dimScreen` | `showHand` | `advanceOn` | Text |
+|---|---|---|---|---|---|
+| 1 | Player's `Visual` | off | on, `handOffset` in front of the player | `TapAnywhere` | "Tap the map to move" |
+| 2 | The object to harvest | on | on | `TapTarget` | "Tap the chest to harvest it" |
+
+Step 1 does not freeze the player on purpose: the expected tap is the move itself (and nothing moves before it). Step 2 freezes everything but the object: the tap through the hole reaches it (`IPointerClickHandler` through a `Physics2DRaycaster` on the camera, e.g. an Interactions `InteractionTriggerPointer`) and the click-to-move, so the player also walks to it. If the interaction needs the player in range, place the object in range at that moment.
 
 ---
 
@@ -67,6 +90,8 @@ Settings on the prefab root:
 | `allowSkip` | Shows Skip on the bubble. Skipping marks the tutorial as seen. |
 | `autoPlayVoice` | Plays each voice line automatically. |
 | `waitForSeenRestore` | Holds every tutorial until `SetSeen` is called (see *Saving*). |
+| `worldCamera` | Camera projecting world targets. Empty = `Camera.main`, resolved when needed. |
+| `hand` | The animated tapping hand (`Hand` node of the prefab), sibling of the mask. Empty = no hand. |
 
 API:
 
@@ -122,6 +147,8 @@ The bubble's **step counter** ("2/5") counts only the steps that actually play: 
 - `cornerRadius`: rounded corners of the hole (capped at half its smaller side);
 - `outlineColor` / `outlineWidth`: frame drawn around the hole to draw the eye. Width 0 = no frame.
 
+The **hand** (`Hand` > `Ripple` + `Finger`) is a placeholder: swap `Finger`'s sprite in your variant, keeping its pivot on the fingertip (the `Hand` position is the tap point). Its loop is `Runtime/Animations/TutorialHandTap.anim` (finger press, then a ripple), on an Animator in **Unscaled Time**, so it keeps tapping while the game is paused.
+
 The prefab's cards and buttons use `Runtime/Sprites/TutorialRoundedRect.png` (9-sliced, 32 px corners at a pixels-per-unit multiplier of 1): change an `Image`'s *Pixels Per Unit Multiplier* to change its corner radius (radius = 32 / multiplier).
 
 ---
@@ -131,9 +158,11 @@ The prefab's cards and buttons use `Runtime/Sprites/TutorialRoundedRect.png` (9-
 - Rounded-rectangle hole only (no circle or custom shape); clicks are tested against the full rectangle.
 - A target outside the screen (e.g. inside a scrolled `ScrollRect`) is not scrolled into view: bring it on screen before its step.
 - Button labels of the prefab are in English: localize them in your variant.
-
+- A gameplay step advances on the tap, not on its outcome: a `TapAnywhere` tap off the NavMesh still advances. Steps that must wait for a long action to finish are not supported.
 ---
 
 ## 🧪 Sample
 
-`Samples~/_Scenes/TutorialScene`: a menu with a 5-step spotlight (intro, three buttons, then a real click on Shop), a shop screen with a first-visit panel and its illustration, an info button that replays the tour, and [`TutorialSaveExample`](../Samples~/Scripts/TutorialSaveExample.cs) saving the seen list in PlayerPrefs (with `waitForSeenRestore`).
+`Samples~/_Scenes/TutorialScene`: a menu with a 5-step spotlight (intro, three buttons, then a real click on Shop with `TapTarget`), a shop screen with a first-visit panel and its illustration, an info button that replays the tour, and [`TutorialSaveExample`](../Samples~/Scripts/TutorialSaveExample.cs) saving the seen list in PlayerPrefs (with `waitForSeenRestore`).
+
+Gameplay tutorial: the Controller package's `Controller2DIAScene` sample (isometric map) plays the move-then-harvest recipe above.
