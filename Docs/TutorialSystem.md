@@ -1,0 +1,139 @@
+# Tutorial System
+
+UI tutorials in two forms, played one at a time by a single manager:
+
+- **Spotlight** ([`TutorialSequence`](../Runtime/Scripts/Tutorial/TutorialSequence.cs)): the screen is dimmed, a hole highlights one element at a time and a bubble explains it.
+- **Panel** ([`TutorialPanel`](../Runtime/Scripts/Tutorial/TutorialPanel.cs)): a large panel with a title, a text, an image or a video, shown the first time a screen opens.
+
+---
+
+## 🚀 Setup (3 steps)
+
+1. Drag `Runtime/Prefabs/TutorialCanvas.prefab` into the scene (one per scene, it registers [`TutorialManager`](../Runtime/Scripts/Tutorial/TutorialManager.cs) in the `ServiceLocator`).
+2. On the screen to explain (its root GameObject), add:
+   - `TutorialSequence`: one step per element, drag the element's `RectTransform` into **Target** and type the text;
+   - or `TutorialPanel`: title, text, image or video.
+3. Keep **Play On First Enable** ticked (the tutorial plays when the screen opens, once), or call `Play()` / `Replay()` from a button (e.g. an info button that replays the tour).
+
+No offsets to tune: the hole follows its target every frame (moving, animated, resized, on any Overlay or Camera canvas) and the bubble goes on the side with the most free space, inside the screen.
+
+---
+
+## 🔦 TutorialSequence (spotlight)
+
+| Field | Role |
+|---|---|
+| `id` | Stable id stored in the seen list. Never change it once shipped. Empty = GameObject name. |
+| `playOnFirstEnable` | Plays when the screen is enabled, unless already seen. |
+| `steps` | List of [`TutorialStep`](../Runtime/Scripts/Tutorial/TutorialStep.cs). |
+
+| Step field | Role |
+|---|---|
+| `target` | Element to highlight. Empty = centered bubble without a hole (intro, conclusion). An **inactive** target skips the step (feature not unlocked yet...). |
+| `text` / `localizationTerm` | Bubble text. The I2 term wins when I2 Localization is installed and the term exists. |
+| `voice` | Optional `VoiceLineSO`, read by the speaker button (or automatically, see `autoPlayVoice`). |
+| `bubbleSide` | `Auto` (most free space; ties: Bottom, Top, Right, Left) or a forced side, still clamped inside the screen. |
+| `padding` | Space around the target inside the hole. |
+| `waitForTargetClick` | Hides Next: the click goes through the hole to the target's own `Button`, and the step advances when the player uses it. Requires a `Button` on the target, otherwise Next is used. |
+
+Without `waitForTargetClick`, a click inside the hole acts as Next and never reaches the element. Clicks outside the hole are always blocked.
+
+---
+
+## 🪧 TutorialPanel (first-visit panel)
+
+| Field | Role |
+|---|---|
+| `id`, `playOnFirstEnable` | Same as `TutorialSequence`. |
+| `title` / `titleTerm`, `text` / `textTerm` | Texts, with optional I2 terms. |
+| `image` | Illustration, shown when there is no video. |
+| `video` | `VideoClip`, played muted in a loop. |
+| `videoUrl` | Path relative to `StreamingAssets` (or a full `http(s)://` URL). Wins over `video`. **Required on WebGL**, where `VideoClip` assets are not supported. |
+| `voice` | Optional `VoiceLineSO`. |
+
+The video is muted on purpose: the voice line carries the audio. A video that fails to load is hidden and logs a warning.
+
+---
+
+## 🎛️ TutorialManager
+
+Settings on the prefab root:
+
+| Field | Role |
+|---|---|
+| `bubbleSpacing` | Distance between the hole and the bubble. |
+| `bubbleFadeDuration` | Fade-in of the bubble. Between two steps the hole glides to the next target while the bubble stays hidden, then the bubble fades in at its final place (it never slides). |
+| `screenMargin` | Minimum distance between the bubble and the screen edges. |
+| `allowSkip` | Shows Skip on the bubble. Skipping marks the tutorial as seen. |
+| `autoPlayVoice` | Plays each voice line automatically. |
+| `waitForSeenRestore` | Holds every tutorial until `SetSeen` is called (see *Saving*). |
+
+API:
+
+```csharp
+var tutorials = ServiceLocator.GetService<TutorialManager>();
+tutorials.Play(sequence, force: false); // same as sequence.Play() / sequence.Replay()
+tutorials.Next(); tutorials.Skip(); tutorials.Close();
+bool seen = tutorials.HasSeen("menu_tour");
+tutorials.ResetSeen();
+
+tutorials.TutorialStarted   += id => ...;
+tutorials.StepChanged       += (id, stepIndex) => ...;
+tutorials.TutorialCompleted += (id, skipped) => ...; // analytics
+tutorials.SeenChanged       += () => ...;            // save
+```
+
+Rules:
+- **One tutorial at a time.** Requests wait in a queue (a panel requested during a spotlight shows after it). The seen check happens when its turn comes.
+- **Seen** = completed, skipped or closed. Never replayed by `Play()`, always by `Replay()`.
+- **Screen closed mid-tutorial** (owner disabled or destroyed): the tutorial stops and is **not** marked as seen.
+- Voices: the manager only stops a voice it started itself, never one the game played since.
+
+---
+
+## 💾 Saving the seen tutorials
+
+The toolkit saves nothing (same pattern as `AudioManager` volumes). The game restores the list with `SetSeen` and saves it on `SeenChanged`, wherever it keeps its progress:
+
+```csharp
+void Start()
+{
+    var tutorials = ServiceLocator.GetService<TutorialManager>();
+    tutorials.SetSeen(savedIds);                                  // does not raise SeenChanged
+    tutorials.SeenChanged += () => Save(tutorials.Seen);          // PlayerPrefs, Firestore, server...
+}
+```
+
+Without `SetSeen`, the tutorials play again on every launch. When the save loads asynchronously (Firebase...), tick `waitForSeenRestore`: nothing plays before the first `SetSeen`, so a "first time" tutorial never shows to a player who already saw it.
+
+Ids are strings: adding a tutorial in an update shows it to existing players, and removing one leaves a harmless id in their save.
+
+---
+
+## 🎨 Customizing the look
+
+The prefab is a neutral starting point: make a **prefab variant** of `TutorialCanvas` and restyle the bubble, the panel, the mask color and the button labels. [`TutorialPopup`](../Runtime/Scripts/Tutorial/TutorialPopup.cs) only needs its body text; every other reference (title, step counter, image, video, Next, Skip, Close, speaker) is optional and hidden when unused.
+
+The bubble's **step counter** ("2/5") counts only the steps that actually play: a step skipped because its target is inactive leaves no gap. It is hidden for single-step tutorials and on the panel. To remove it, clear the popup's *Step Counter Text* in your variant. Keep the `Bubble` a direct sibling of the `SpotlightMask`.
+
+[`SpotlightMask`](../Runtime/Scripts/Tutorial/SpotlightMask.cs) is a `Graphic`:
+- its color is the dim color. The prefab uses 95% alpha on purpose: in a **Linear color space** project, UI blending makes 80% black read as mid grey. Lower it for a Gamma project;
+- `moveDuration`: the hole's travel time between targets (unscaled time, works while paused). 0 = instant;
+- `cornerRadius`: rounded corners of the hole (capped at half its smaller side);
+- `outlineColor` / `outlineWidth`: frame drawn around the hole to draw the eye. Width 0 = no frame.
+
+The prefab's cards and buttons use `Runtime/Sprites/TutorialRoundedRect.png` (9-sliced, 32 px corners at a pixels-per-unit multiplier of 1): change an `Image`'s *Pixels Per Unit Multiplier* to change its corner radius (radius = 32 / multiplier).
+
+---
+
+## ⚠️ Limits
+
+- Rounded-rectangle hole only (no circle or custom shape); clicks are tested against the full rectangle.
+- A target outside the screen (e.g. inside a scrolled `ScrollRect`) is not scrolled into view: bring it on screen before its step.
+- Button labels of the prefab are in English: localize them in your variant.
+
+---
+
+## 🧪 Sample
+
+`Samples~/_Scenes/TutorialScene`: a menu with a 5-step spotlight (intro, three buttons, then a real click on Shop), a shop screen with a first-visit panel and its illustration, an info button that replays the tour, and [`TutorialSaveExample`](../Samples~/Scripts/TutorialSaveExample.cs) saving the seen list in PlayerPrefs (with `waitForSeenRestore`).
