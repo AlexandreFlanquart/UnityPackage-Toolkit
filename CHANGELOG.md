@@ -1,4 +1,4 @@
-## [Unreleased]
+## [1.0.11] - 2026-11-30
 
 ### Added
 - Add the tutorial system (`Docs/TutorialSystem.md`): `TutorialManager` on the new `TutorialCanvas` prefab, `TutorialSequence` (spotlight: a rounded, framed hole glides to each target, then an auto-placed bubble fades in with a "2/5" step counter; optional click on the real button) and `TutorialPanel` (first-visit panel with title, text, image or video, voice). One tutorial at a time, string ids for the seen list, saved by the game through `SeenChanged` / `SetSeen`

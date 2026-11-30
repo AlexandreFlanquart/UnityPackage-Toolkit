@@ -165,4 +165,4 @@ The prefab's cards and buttons use `Runtime/Sprites/TutorialRoundedRect.png` (9-
 
 `Samples~/_Scenes/TutorialScene`: a menu with a 5-step spotlight (intro, three buttons, then a real click on Shop with `TapTarget`), a shop screen with a first-visit panel and its illustration, an info button that replays the tour, and [`TutorialSaveExample`](../Samples~/Scripts/TutorialSaveExample.cs) saving the seen list in PlayerPrefs (with `waitForSeenRestore`).
 
-Gameplay tutorial: the Controller package's `Controller2DIAScene` sample (isometric map) plays the move-then-harvest recipe above.
+Gameplay tutorial: the Controller package's `Controller2DTutorialScene` sample (isometric map, click-to-move) plays step 1 of the recipe above, "tap the map to move".
