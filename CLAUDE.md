@@ -45,7 +45,7 @@ Every MonoBehaviour service registers itself in `Awake` and unregisters in `OnDe
 void Awake() => ServiceLocator.AddService<MyService>(gameObject, replaceExisting: true);
 void OnDestroy() => ServiceLocator.RemoveService<MyService>(this);
 ```
-`AddService` throws `InvalidOperationException` if a live service of that type is already registered and `replaceExisting` is left `false` (the default) — pass `true` for the standard self-registering pattern above.
+`AddService` throws `InvalidOperationException` if a live service of that type is already registered and `replaceExisting` is left `false` (the default) — pass `true` for the standard self-registering pattern above. Re-registering the **same** instance is a silent no-op: `GetService` may have cached it through its scene search before the service's own `Awake` ran (covered by `Tests/Editor/ServiceLocatorTests`).
 Call `ServiceLocator.Clear()` on scene unload to prevent stale references — this is **not** done automatically.
 
 ### Logging

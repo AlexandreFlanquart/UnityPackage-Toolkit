@@ -41,7 +41,9 @@ namespace MyUnityPackage.Toolkit
                 throw new InvalidOperationException(message);
             }
 
-            if (_serviceContainer.TryGetValue(serviceType, out var existing) && existing != null)
+            // The same instance re-registering is a no-op: GetService may have cached it through the scene search
+            // before its own Awake registered it.
+            if (_serviceContainer.TryGetValue(serviceType, out var existing) && existing != null && existing != component)
             {
                 if (!replaceExisting)
                 {

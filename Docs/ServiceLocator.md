@@ -31,7 +31,7 @@ void Awake()
     ServiceLocator.AddService<MyClass>(gameObject, replaceExisting: true);
 }
 ```
-By default (`replaceExisting: false`), registering a type that's already live throws an `InvalidOperationException` instead of silently overwriting it — pass `replaceExisting: true` when a component may legitimately re-register itself (the standard self-registering singleton pattern below).
+By default (`replaceExisting: false`), registering a type that's already live throws an `InvalidOperationException` instead of silently overwriting it — pass `replaceExisting: true` when a component may legitimately re-register itself (the standard self-registering singleton pattern below). Registering the **same** instance again is a silent no-op (e.g. `GetService` already found it through its scene search before its `Awake` ran).
 
 ### Check existence
 ```C#

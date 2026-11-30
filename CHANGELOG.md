@@ -1,3 +1,11 @@
+## [Unreleased]
+
+### Fixed
+- `ServiceLocator.AddService` no longer warns "replaced existing service" when the instance re-registering is the one already registered (a `GetService` call before the service's `Awake` caches it through the scene search, e.g. a `TutorialSequence` enabled before the `TutorialManager`)
+
+### Added
+- EditMode tests for `ServiceLocator.AddService` re-registration (`ServiceLocatorTests`)
+
 ## [1.0.11] - 2026-11-30
 
 ### Added
