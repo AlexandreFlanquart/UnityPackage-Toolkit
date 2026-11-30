@@ -1,3 +1,14 @@
+## [1.0.12] - 2026-11-30
+
+### Changed
+- ⚠️ `MUPLogger.MinimumLevel` now defaults to `Warning` in builds (still `Debug` in the Editor): Info and Debug logs are no longer printed in a build, where every log captures a stack trace. Set it at startup to keep them, e.g. `Info` in development builds
+- `TimerHandler` rewrites its label only when the displayed second changes, instead of allocating a string every frame
+
+### Fixed
+- `UI_Base.Show()` / `Hide()` / `IsVisible` no longer throw when called before the screen's `Awake` (e.g. from another script's `Awake` through the ServiceLocator), or when a subclass overrides `Awake` without calling `base.Awake()`
+- `MUP_ObjectPoolLocator` forgets the previous Play session's pools when domain reload is disabled, instead of throwing "already contains a pool" on the next `Add`
+- Docs: `MUP_ObjectPool.OnGetPoolAction` runs right before the instance is re-activated (it said after); `editorOnly` logs are not printed in builds but their message is still built
+
 ## [1.0.11] - 2026-11-30
 
 ### Added

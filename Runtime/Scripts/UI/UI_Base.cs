@@ -10,8 +10,12 @@ namespace MyUnityPackage.Toolkit
     {
         private CanvasHelper canvasHelper = default;
 
+        // Fetched on demand: another script can call Show() before this Awake (ServiceLocator finds the screen
+        // through its scene search), and a subclass may override Awake without calling base.Awake().
+        private CanvasHelper Helper => canvasHelper != null ? canvasHelper : canvasHelper = GetComponent<CanvasHelper>();
+
         /// <summary>Whether this UI is currently shown.</summary>
-        public bool IsVisible => canvasHelper.IsVisible;
+        public bool IsVisible => Helper.IsVisible;
 
         protected virtual void Awake()
         {
@@ -25,13 +29,13 @@ namespace MyUnityPackage.Toolkit
         /// <summary>Shows this UI.</summary>
         public virtual void Show()
         {
-            canvasHelper.Show();
+            Helper.Show();
         }
 
         /// <summary>Hides this UI.</summary>
         public virtual void Hide()
         {
-            canvasHelper.Hide();
+            Helper.Hide();
         }
     }
 }

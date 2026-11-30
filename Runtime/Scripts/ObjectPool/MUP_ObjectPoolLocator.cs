@@ -12,6 +12,14 @@ namespace MyUnityPackage.Toolkit
     {
         private static readonly Dictionary<Type, IMUPObjectPool> poolDictionary = new Dictionary<Type, IMUPObjectPool>();
 
+        // Static state survives Play mode when domain reload is disabled: forget the previous session's pools,
+        // whose parents and instances were destroyed with their scene.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            poolDictionary.Clear();
+        }
+
         /// <summary>Retrieves the pool registered for <typeparamref name="T"/>.</summary>
         /// <exception cref="InvalidOperationException">No pool of this type was registered via <see cref="Add{T}"/>.</exception>
         public static MUP_ObjectPool<T> Get<T>() where T : Component

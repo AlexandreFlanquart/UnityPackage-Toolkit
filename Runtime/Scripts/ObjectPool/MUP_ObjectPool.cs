@@ -18,7 +18,7 @@ namespace MyUnityPackage.Toolkit
 
         /// <summary>The underlying Unity <see cref="ObjectPool{T}"/>. Prefer <see cref="Get"/>/<see cref="Release"/> below.</summary>
         public ObjectPool<T> ObjectPool_ { get; private set; }
-        /// <summary>Invoked with the instance right after it's fetched (and re-activated) via <see cref="Get"/>.</summary>
+        /// <summary>Invoked with the instance fetched via <see cref="Get"/>, right before it is re-activated: reset its state here, so its <c>OnEnable</c> already sees the reset values.</summary>
         public Action<T> OnGetPoolAction;
         /// <summary>Invoked with the instance right before it's deactivated via <see cref="Release"/>.</summary>
         public Action<T> OnReturnPoolAction;

@@ -30,7 +30,7 @@ Runtime/Scripts/
 Runtime/Prefabs/     TutorialCanvas (default look; games restyle it through a prefab variant)
 Runtime/Animations/  TutorialHandTap + TutorialHand controller (tapping hand of the prefab, unscaled time)
 Runtime/Sprites/     TutorialRoundedRect (9-sliced, used by the prefab), TutorialHand (pivot on the fingertip), TutorialRipple
-Tests/Editor/        EditMode tests (TutorialLayout)
+Tests/Editor/        EditMode tests (TutorialLayout, ServiceLocator)
 Samples~/Scripts/    Usage examples — do not treat as authoritative architecture
 Docs/                Human-readable docs per system
 ```
@@ -53,8 +53,9 @@ Always use `MUPLogger` instead of `Debug.Log`:
 ```csharp
 MUPLogger.Info("message");
 MUPLogger.Error("message", this);          // clickable in console
-MUPLogger.Info("debug", editorOnly: true); // stripped from builds
+MUPLogger.Info("debug", editorOnly: true); // not printed in builds (the message string is still built)
 ```
+`MinimumLevel` defaults to `Debug` in the Editor and `Warning` in builds: Info/Debug logs are not printed in a build unless the game lowers it at startup.
 
 ### Optional I2 Localization
 The define `I2LOC_PRESENT` is set automatically via `versionDefines` in the asmdef when the `I2.Loc` assembly is present in the project. Guard all I2 code with `#if I2LOC_PRESENT`. Do **not** add `I2.Loc` to `references` in the asmdef.

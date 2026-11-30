@@ -11,9 +11,10 @@ MUPLogger.IncludeTimestamp = true;
 MUPLogger.MinimumLevel = MUPLogger.LogLevel.Info;
 ```
 
-## Recommended defaults
-- Use `MinimumLevel = Info` in production builds.
-- Use `MinimumLevel = Debug` during development (or for specific systems).
+## Defaults
+- `MinimumLevel` is `Debug` in the Editor and `Warning` in builds, where every printed log captures a stack trace.
+- To see Info logs in a development build, set it at startup: `if (Debug.isDebugBuild) MUPLogger.MinimumLevel = MUPLogger.LogLevel.Info;`
+- `editorOnly: true` skips printing outside the Editor, but the message string is still built: avoid costly formatting in hot paths.
 
 ## Log Levels 
 
@@ -31,7 +32,7 @@ MUPLogger.Info("Game initialized");
 MUPLogger.Warning("Warning");
 MUPLogger.Error("Error");
 
-// Editor-only logs - shown only in the editor
+// Editor-only logs - printed only in the editor
 MUPLogger.Info("Debug info", editorOnly: true);
 MUPLogger.LogDebug("Player position", editorOnly: true);
 

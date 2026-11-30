@@ -52,9 +52,14 @@ namespace MyUnityPackage.Toolkit
         private static readonly ITimerMode CountdownInstance = new CountdownMode();
         private static readonly ITimerMode StopwatchInstance = new StopwatchMode();
 
+        private const int SecondsPerMinute = 60;
+        private const int MinutesPerHour = 60;
+        private const int SecondsPerHour = SecondsPerMinute * MinutesPerHour;
+
         private ITimerMode mode;
         private float currentTime;
         private bool isRunning;
+        private int lastDisplayedSeconds = -1;
 
         /// <summary>Whether the timer is currently counting down/up.</summary>
         public bool IsRunning => isRunning;
@@ -274,7 +279,13 @@ namespace MyUnityPackage.Toolkit
         {
             if (timeLabel)
             {
-                timeLabel.text = FormatTime(currentTime);
+                // Rewritten only when the shown second changes: no string allocation nor TMP rebuild on the other frames.
+                int seconds = Mathf.FloorToInt(Mathf.Max(0f, currentTime));
+                if (seconds != lastDisplayedSeconds)
+                {
+                    lastDisplayedSeconds = seconds;
+                    timeLabel.text = FormatTime(seconds);
+                }
             }
 
             UpdateSlider();
@@ -288,16 +299,14 @@ namespace MyUnityPackage.Toolkit
             progressSlider.value = NormalizedTime;
         }
 
-        private static string FormatTime(float seconds)
+        // Whole seconds, truncated like the previous TimeSpan formatting: "mm:ss", or "hh:mm:ss" from one hour.
+        private static string FormatTime(int totalSeconds)
         {
-            var timeSpan = TimeSpan.FromSeconds(Mathf.Max(0f, seconds));
+            int hours = totalSeconds / SecondsPerHour;
+            int minutes = totalSeconds / SecondsPerMinute % MinutesPerHour;
+            int seconds = totalSeconds % SecondsPerMinute;
 
-            if (timeSpan.TotalHours >= 1d)
-            {
-                return $"{(int)timeSpan.TotalHours:00}:{timeSpan.Minutes:00}:{timeSpan.Seconds:00}";
-            }
-
-            return $"{timeSpan.Minutes:00}:{timeSpan.Seconds:00}";
+            return hours >= 1 ? $"{hours:00}:{minutes:00}:{seconds:00}" : $"{minutes:00}:{seconds:00}";
         }
 
         private interface ITimerMode

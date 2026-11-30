@@ -23,8 +23,14 @@ namespace MyUnityPackage.Toolkit
         // Master switch: disable to mute all logs at runtime.
         public static bool Enabled = true;
 
-        // Minimum level to output.
-        public static LogLevel MinimumLevel = LogLevel.Debug;
+        // Minimum level to output. Debug in the Editor; Warning in builds, where every printed log captures a stack trace.
+        // A game can set it at startup (e.g. Info in development builds).
+        public static LogLevel MinimumLevel =
+#if UNITY_EDITOR
+            LogLevel.Debug;
+#else
+            LogLevel.Warning;
+#endif
 
         // Global prefix for all logs
         public static string GlobalPrefix = "[MUP]";
