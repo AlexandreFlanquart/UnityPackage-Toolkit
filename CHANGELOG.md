@@ -1,11 +1,3 @@
-## [Unreleased]
-
-### Fixed
-- `ServiceLocator.AddService` no longer warns "replaced existing service" when the instance re-registering is the one already registered (a `GetService` call before the service's `Awake` caches it through the scene search, e.g. a `TutorialSequence` enabled before the `TutorialManager`)
-
-### Added
-- EditMode tests for `ServiceLocator.AddService` re-registration (`ServiceLocatorTests`)
-
 ## [1.0.11] - 2026-11-30
 
 ### Added
@@ -18,6 +10,10 @@
 - `SafeAreaFitter`: add `Minimum Margin` (comfort margin per edge, in canvas units, applied as max(system inset, value)) and `Symmetric Sides` (larger side margin on both sides). Defaults keep the plain safe area
 - `SafeAreaFitter` computes its layout in `Start` (after the CanvasScaler) and re-applies it when `Screen.safeArea`, the resolution or the canvas scale changes
 - Sample: `AudioExampleScene` also shows `OneShotSound` (random variant on click), a 3D sound played by code at a position, and a toggle playing a sound with `SoundSO.PlayUI` from its event
+- EditMode tests for `ServiceLocator.AddService` re-registration (`ServiceLocatorTests`)
+
+### Fixed
+- `ServiceLocator.AddService` no longer warns "replaced existing service" when the instance re-registering is the one already registered (a `GetService` call before the service's `Awake` caches it through the scene search, e.g. a `TutorialSequence` enabled before the `TutorialManager`)
 
 ### Removed
 - ⚠️ Breaking: remove `UIButtonSound` and `AudioConfigSO.defaultClickSound`. Every UI element now plays its sound the same way: its event calls `SoundSO.PlayUI()` on the asset. Migration: on each button with `UIButtonSound`, add an `On Click` call to the button's `SoundSO` (or to the former default click asset) > `PlayUI`, then remove the component
