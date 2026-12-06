@@ -25,6 +25,7 @@ No offsets to tune: the hole follows its target every frame (moving, animated, r
 |---|---|
 | `id` | Stable id stored in the seen list. Never change it once shipped. Empty = GameObject name. |
 | `playOnFirstEnable` | Plays when the screen is enabled, unless already seen. |
+| `playOnFirstShow` | Plays when the screen holding it is shown (`CanvasHelper` of a `UI_Base`, on itself or a parent), unless already seen. Use it for `UI_Base` screens: they are shown through their canvas, so their GameObject is never re-enabled and `playOnFirstEnable` does not fire. |
 | `steps` | List of [`TutorialStep`](../Runtime/Scripts/Tutorial/TutorialStep.cs). |
 
 | Step field | Role |
@@ -67,7 +68,7 @@ Step 1 does not freeze the player on purpose: the expected tap is the move itsel
 
 | Field | Role |
 |---|---|
-| `id`, `playOnFirstEnable` | Same as `TutorialSequence`. |
+| `id`, `playOnFirstEnable`, `playOnFirstShow` | Same as `TutorialSequence`. |
 | `title` / `titleTerm`, `text` / `textTerm` | Texts, with optional I2 terms. |
 | `image` | Illustration, shown when there is no video. |
 | `video` | `VideoClip`, played muted in a loop. |
@@ -111,7 +112,7 @@ tutorials.SeenChanged       += () => ...;            // save
 Rules:
 - **One tutorial at a time.** Requests wait in a queue (a panel requested during a spotlight shows after it). The seen check happens when its turn comes.
 - **Seen** = completed, skipped or closed. Never replayed by `Play()`, always by `Replay()`.
-- **Screen closed mid-tutorial** (owner disabled or destroyed): the tutorial stops and is **not** marked as seen.
+- **Screen closed mid-tutorial** (owner disabled or destroyed, or its `UI_Base` screen hidden through its `CanvasHelper`): the tutorial stops and is **not** marked as seen. A queued tutorial whose screen is closed when its turn comes is dropped.
 - Voices: the manager only stops a voice it started itself, never one the game played since.
 
 ---

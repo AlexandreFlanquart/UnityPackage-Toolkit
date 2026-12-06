@@ -1,3 +1,12 @@
+## [Unreleased]
+
+### Added
+- `CanvasHelper.Shown` / `Hidden`: raised on real transitions only (a second `Show()` on a shown canvas raises nothing)
+- `TutorialSequence` / `TutorialPanel`: `playOnFirstShow`, plays when the screen holding the tutorial (the `CanvasHelper` of a `UI_Base`, on itself or a parent) is shown, unless already seen. `playOnFirstEnable` never fires for these screens, which are shown through their canvas
+
+### Changed
+- ⚠️ `TutorialManager`: a tutorial whose screen is hidden through its `CanvasHelper` is now interrupted (not marked as seen), like a disabled one, and a queued tutorial whose screen is hidden when its turn comes is dropped
+
 ## [1.0.12] - 2026-11-30
 
 ### Changed

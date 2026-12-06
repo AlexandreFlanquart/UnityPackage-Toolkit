@@ -107,14 +107,14 @@ when reused — do this on get, not in `Awake`/`OnEnable` (pooled instances only
 ## UI system
 
 - `UI_Base` — abstract base for all canvases; exposes `Show()` / `Hide()` / `IsVisible` via `CanvasHelper` (fetched in `Awake`, not `Start`).
-- `CanvasHelper` — requires `Canvas` + `CanvasGroup` on the same GameObject; toggles both `enabled` and `interactable`/`blocksRaycasts` together, always explicitly on `Awake` (not just when `hideOnStart` is true) so the two never start out of sync.
+- `CanvasHelper` — requires `Canvas` + `CanvasGroup` on the same GameObject; toggles both `enabled` and `interactable`/`blocksRaycasts` together, always explicitly on `Awake` (not just when `hideOnStart` is true) so the two never start out of sync. Raises `Shown` / `Hidden` on real transitions only.
 
 ## Tutorial system
 
 Full reference: `Docs/TutorialSystem.md`.
 
 - Content lives on **scene components** on the screen root (`TutorialSequence` for the spotlight, `TutorialPanel` for the first-visit panel), not in ScriptableObjects: steps reference scene `RectTransform`s directly.
-- `TutorialManager` (ServiceLocator, on the `TutorialCanvas` prefab) plays one tutorial at a time from a queue; the seen check runs when a request's turn comes. A tutorial whose owner is disabled/destroyed is interrupted and not marked as seen.
+- `TutorialManager` (ServiceLocator, on the `TutorialCanvas` prefab) plays one tutorial at a time from a queue; the seen check runs when a request's turn comes. A tutorial whose owner is disabled/destroyed, or whose screen (`CanvasHelper` on the owner or a parent, via `TutorialScreen`) is hidden, is interrupted and not marked as seen. `playOnFirstShow` plays on that screen's `Shown`.
 - Seen list = `HashSet<string>` of ids, in memory only: the game restores with `SetSeen` (no event) and saves on `SeenChanged` (same pattern as `AudioManager.VolumeChanged`). `waitForSeenRestore` holds the queue until the first `SetSeen`.
 - `SpotlightMask` is a `Graphic` (with `[RequireComponent(typeof(CanvasRenderer))]`: uGUI 2.0's `Graphic` no longer adds it) drawing the dim as a mesh around a rounded hole, plus a frame (no stencil, no third-party Unmask), and an `ICanvasRaycastFilter`. The manager drives it with `Tick()` in its `LateUpdate`.
 - The bubble is placed from `mask.TargetHole` (destination), never from the animated `mask.Hole`: otherwise it slides and its Auto side flips mid-move. It stays at alpha 0 while `mask.IsMoving`, then fades in (`TutorialPopup.SetAlpha`, CanvasGroup).

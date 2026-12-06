@@ -65,6 +65,7 @@ namespace MyUnityPackage.Toolkit
         private bool _isPlaying;
         private string _currentId;
         private MonoBehaviour _owner;
+        private CanvasHelper _ownerScreen;
         private TutorialSequence _sequence;
         private TutorialPanel _panel;
         private int _stepIndex;
@@ -125,8 +126,9 @@ namespace MyUnityPackage.Toolkit
                 return;
             }
 
-            // The screen owning the tutorial was closed or destroyed: stop without marking it as seen.
-            if (_owner == null || !_owner.isActiveAndEnabled)
+            // The screen owning the tutorial was closed (disabled, or hidden through its CanvasHelper) or destroyed:
+            // stop without marking it as seen.
+            if (!TutorialScreen.IsShown(_owner, _ownerScreen))
             {
                 Interrupt();
                 return;
@@ -300,13 +302,13 @@ namespace MyUnityPackage.Toolkit
                 // Requested by a screen closed since, or already seen when its turn comes.
                 if (pending.Sequence != null)
                 {
-                    if (!pending.Sequence.isActiveAndEnabled || (!pending.Force && HasSeen(pending.Sequence.Id))) continue;
+                    if (!IsOwnerShown(pending.Sequence) || (!pending.Force && HasSeen(pending.Sequence.Id))) continue;
                     StartSequence(pending.Sequence);
                     return;
                 }
                 if (pending.Panel != null)
                 {
-                    if (!pending.Panel.isActiveAndEnabled || (!pending.Force && HasSeen(pending.Panel.Id))) continue;
+                    if (!IsOwnerShown(pending.Panel) || (!pending.Force && HasSeen(pending.Panel.Id))) continue;
                     StartPanel(pending.Panel);
                     return;
                 }
@@ -418,8 +420,12 @@ namespace MyUnityPackage.Toolkit
         {
             _isPlaying = true;
             _owner = owner;
+            _ownerScreen = TutorialScreen.Of(owner);
             _currentId = id;
         }
+
+        // Requested by a screen closed since (disabled, or hidden through its CanvasHelper): dropped.
+        private static bool IsOwnerShown(MonoBehaviour owner) => TutorialScreen.IsShown(owner, TutorialScreen.Of(owner));
 
         private void Complete(bool skipped)
         {
@@ -443,6 +449,7 @@ namespace MyUnityPackage.Toolkit
             ReleaseTargetButton();
             _isPlaying = false;
             _owner = null;
+            _ownerScreen = null;
             _currentId = null;
             _sequence = null;
             _panel = null;

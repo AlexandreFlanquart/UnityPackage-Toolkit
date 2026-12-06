@@ -16,6 +16,10 @@ namespace MyUnityPackage.Toolkit
         [Tooltip("Plays the tutorial when this screen is enabled, unless it was already seen.")]
         [SerializeField] private bool playOnFirstEnable = true;
 
+        [Tooltip("Plays the tutorial when the screen holding it is shown (CanvasHelper of a UI_Base, itself or a parent), " +
+                 "unless it was already seen. Use it for screens opened with UI_Base.Show(), which never re-enable their GameObject.")]
+        [SerializeField] private bool playOnFirstShow;
+
         [Tooltip("Steps in order.")]
         [SerializeField] private List<TutorialStep> steps = new List<TutorialStep>();
 
@@ -25,9 +29,18 @@ namespace MyUnityPackage.Toolkit
         /// <summary>Steps in order.</summary>
         public IReadOnlyList<TutorialStep> Steps => steps;
 
+        private CanvasHelper _screen;
+
         private void OnEnable()
         {
             if (playOnFirstEnable) Play();
+            if (playOnFirstShow) _screen = TutorialScreen.ListenShown(this, Play);
+        }
+
+        private void OnDisable()
+        {
+            TutorialScreen.StopListening(_screen, Play);
+            _screen = null;
         }
 
         /// <summary>Queues the tutorial unless it was already seen.</summary>

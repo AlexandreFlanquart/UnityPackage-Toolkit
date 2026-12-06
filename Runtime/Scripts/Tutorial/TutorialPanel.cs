@@ -16,6 +16,10 @@ namespace MyUnityPackage.Toolkit
         [Tooltip("Shows the panel when this screen is enabled, unless it was already seen.")]
         [SerializeField] private bool playOnFirstEnable = true;
 
+        [Tooltip("Shows the panel when the screen holding it is shown (CanvasHelper of a UI_Base, itself or a parent), " +
+                 "unless it was already seen. Use it for screens opened with UI_Base.Show(), which never re-enable their GameObject.")]
+        [SerializeField] private bool playOnFirstShow;
+
         [Tooltip("Panel title.")]
         [SerializeField] private string title;
 
@@ -60,9 +64,18 @@ namespace MyUnityPackage.Toolkit
         /// <summary>Optional voice line.</summary>
         public VoiceLineSO Voice => voice;
 
+        private CanvasHelper _screen;
+
         private void OnEnable()
         {
             if (playOnFirstEnable) Play();
+            if (playOnFirstShow) _screen = TutorialScreen.ListenShown(this, Play);
+        }
+
+        private void OnDisable()
+        {
+            TutorialScreen.StopListening(_screen, Play);
+            _screen = null;
         }
 
         /// <summary>Queues the panel unless it was already seen.</summary>

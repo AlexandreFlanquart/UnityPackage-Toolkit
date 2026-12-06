@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace MyUnityPackage.Toolkit
@@ -36,6 +37,11 @@ namespace MyUnityPackage.Toolkit
         /// <summary>Whether the canvas is currently shown (enabled, interactable, and raycastable).</summary>
         public bool IsVisible => Canvas.enabled;
 
+        /// <summary>Raised when the canvas goes from hidden to shown.</summary>
+        public event Action Shown;
+        /// <summary>Raised when the canvas goes from shown to hidden.</summary>
+        public event Action Hidden;
+
         private void Awake()
         {
             // Apply explicitly (not just when hideOnStart is true) so Canvas.enabled and CanvasGroup
@@ -59,9 +65,15 @@ namespace MyUnityPackage.Toolkit
         {
             MUPLogger.Info($"CanvasHelper: {(pShow ? "show" : "hide")} '{name}'.", this);
 
+            bool changed = Canvas.enabled != pShow;
             Canvas.enabled = pShow;
             CanvasGroup.interactable = pShow;
             CanvasGroup.blocksRaycasts = pShow;
+
+            // Only real transitions are announced: a second Show() on a shown canvas raises nothing.
+            if (!changed) return;
+            if (pShow) Shown?.Invoke();
+            else Hidden?.Invoke();
         }
     }
 }
