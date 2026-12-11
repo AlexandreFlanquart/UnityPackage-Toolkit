@@ -1,6 +1,7 @@
-## [Unreleased]
+## [1.0.13] - 2026-12-11
 
 ### Added
+- `TutorialPopup`: optional page dots instead of the "2/5" text (`Step Dots Container`, `Step Dot Template`, `Step Dot Current` / `Step Dot Other`): one dot per step, the current one highlighted. The text counter stays the fallback when the dots are not set up
 - `CanvasHelper.Shown` / `Hidden`: raised on real transitions only (a second `Show()` on a shown canvas raises nothing)
 - `TutorialSequence` / `TutorialPanel`: `playOnFirstShow`, plays when the screen holding the tutorial (the `CanvasHelper` of a `UI_Base`, on itself or a parent) is shown, unless already seen. `playOnFirstEnable` never fires for these screens, which are shown through their canvas
 

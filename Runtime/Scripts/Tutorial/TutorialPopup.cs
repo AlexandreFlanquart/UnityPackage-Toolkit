@@ -20,8 +20,21 @@ namespace MyUnityPackage.Toolkit
         [Tooltip("Body text.")]
         [SerializeField] private TextMeshProUGUI bodyText;
 
-        [Tooltip("Optional step counter (\"2/5\"). Hidden for single-step tutorials and panels.")]
+        [Tooltip("Optional step counter (\"2/5\"), used when no step dots are set up. Hidden for single-step tutorials and panels.")]
         [SerializeField] private TextMeshProUGUI stepCounterText;
+
+        [Tooltip("Optional page dots replacing the text counter: one dot per step, the current one highlighted. " +
+                 "Needs the template and both sprites; the container should have a layout group.")]
+        [SerializeField] private RectTransform stepDotsContainer;
+
+        [Tooltip("Inactive Image child of the dots container, cloned once per step.")]
+        [SerializeField] private Image stepDotTemplate;
+
+        [Tooltip("Sprite of the dot of the current step.")]
+        [SerializeField] private Sprite stepDotCurrent;
+
+        [Tooltip("Sprite of the dots of the other steps.")]
+        [SerializeField] private Sprite stepDotOther;
 
         [Tooltip("Optional illustration.")]
         [SerializeField] private Image image;
@@ -44,6 +57,7 @@ namespace MyUnityPackage.Toolkit
         [Tooltip("Optional speaker button replaying the voice line.")]
         [SerializeField] private Button voiceButton;
 
+        private readonly System.Collections.Generic.List<Image> _stepDots = new();
         private RectTransform _rectTransform;
         private CanvasGroup _canvasGroup;
 
@@ -97,13 +111,38 @@ namespace MyUnityPackage.Toolkit
             if (bodyText != null) bodyText.text = body;
         }
 
-        /// <summary>Shows "current/total", or hides the counter when <paramref name="total"/> is 1 or less.</summary>
+        /// <summary>
+        /// Shows the step dots (or "current/total" when no dots are set up), or hides the counter when
+        /// <paramref name="total"/> is 1 or less. <paramref name="current"/> is 1-based.
+        /// </summary>
         public void SetStepCounter(int current, int total)
         {
-            if (stepCounterText == null) return;
             bool show = total > 1;
-            stepCounterText.gameObject.SetActive(show);
-            if (show) stepCounterText.text = $"{current}/{total}";
+            bool useDots = stepDotsContainer != null && stepDotTemplate != null;
+
+            if (stepCounterText != null)
+            {
+                stepCounterText.gameObject.SetActive(show && !useDots);
+                if (show && !useDots) stepCounterText.text = $"{current}/{total}";
+            }
+            if (!useDots) return;
+
+            stepDotsContainer.gameObject.SetActive(show);
+            if (show) RefreshStepDots(current, total);
+        }
+
+        // Clones the template up to `total` dots (kept for the next tutorials), hides the extra ones.
+        private void RefreshStepDots(int current, int total)
+        {
+            while (_stepDots.Count < total)
+                _stepDots.Add(Instantiate(stepDotTemplate, stepDotsContainer));
+
+            for (int i = 0; i < _stepDots.Count; i++)
+            {
+                var dot = _stepDots[i];
+                dot.gameObject.SetActive(i < total);
+                dot.sprite = i == current - 1 ? stepDotCurrent : stepDotOther;
+            }
         }
 
         /// <summary>Shows only the requested buttons.</summary>

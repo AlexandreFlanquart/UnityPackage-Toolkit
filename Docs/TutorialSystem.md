@@ -140,7 +140,7 @@ Ids are strings: adding a tutorial in an update shows it to existing players, an
 
 The prefab is a neutral starting point: make a **prefab variant** of `TutorialCanvas` and restyle the bubble, the panel, the mask color and the button labels. [`TutorialPopup`](../Runtime/Scripts/Tutorial/TutorialPopup.cs) only needs its body text; every other reference (title, step counter, image, video, Next, Skip, Close, speaker) is optional and hidden when unused.
 
-The bubble's **step counter** ("2/5") counts only the steps that actually play: a step skipped because its target is inactive leaves no gap. It is hidden for single-step tutorials and on the panel. To remove it, clear the popup's *Step Counter Text* in your variant. Keep the `Bubble` a direct sibling of the `SpotlightMask`.
+The bubble's **step counter** ("2/5") counts only the steps that actually play: a step skipped because its target is inactive leaves no gap. It is hidden for single-step tutorials and on the panel. To replace the text with **page dots**, set the popup's *Step Dots Container* (with a horizontal layout group), *Step Dot Template* (an inactive `Image` child of it, cloned once per step) and the two dot sprites: the current step gets *Step Dot Current*, the others *Step Dot Other*, and the text is hidden. To remove the counter, clear *Step Counter Text* (and the dots) in your variant. Keep the `Bubble` a direct sibling of the `SpotlightMask`.
 
 [`SpotlightMask`](../Runtime/Scripts/Tutorial/SpotlightMask.cs) is a `Graphic`:
 - its color is the dim color. The prefab uses 95% alpha on purpose: in a **Linear color space** project, UI blending makes 80% black read as mid grey. Lower it for a Gamma project;
