@@ -46,6 +46,8 @@ Handles showing/hiding canvases with interaction support.
 - `hideOnStart` option to automatically hide at startup — applied explicitly on `Awake()` either way, so `Canvas`/`CanvasGroup` never start out of sync even if authored inconsistently in the Inspector
 - `IsVisible` read-only property to query the current state
 
+**Animated show/hide:** put a component implementing [`ICanvasTransition`](../Runtime/Scripts/UI/ICanvasTransition.cs) on the same GameObject, e.g. `UIPanelTransition` of the VisualEffect package. `Show()` / `Hide()` are called as usual. On hide, `IsVisible`, `Hidden` and the raycast blocking change at once; `Canvas.enabled` goes off when the animation ends. The state applied on `Awake` is never animated.
+
 ---
 
 ## 📱 Safe Area

@@ -18,7 +18,7 @@ Runtime/Scripts/
 ├── Managers/        AudioManager*, MusicManager, SFXManager, VoiceManager,
 │                    AudioFocusHandler
 ├── Audio/           AudioUpdater, VoiceAgent, RandomIntervalSound, OneShotSound, SoundHandle
-├── UI/              CanvasHelper, UI_Base, SafeAreaFitter, UIPointer*
+├── UI/              CanvasHelper, ICanvasTransition, UI_Base, SafeAreaFitter, UIPointer*
 ├── Tutorial/        TutorialManager, TutorialSequence, TutorialStep, TutorialPanel,
 │                    TutorialPopup, SpotlightMask, TutorialLayout*
 ├── ObjectPool/      MUP_ObjectPool, MUP_ObjectPoolLocator
@@ -108,6 +108,7 @@ when reused — do this on get, not in `Awake`/`OnEnable` (pooled instances only
 
 - `UI_Base` — abstract base for all canvases; exposes `Show()` / `Hide()` / `IsVisible` via `CanvasHelper` (fetched in `Awake`, not `Start`).
 - `CanvasHelper` — requires `Canvas` + `CanvasGroup` on the same GameObject; toggles both `enabled` and `interactable`/`blocksRaycasts` together, always explicitly on `Awake` (not just when `hideOnStart` is true) so the two never start out of sync. Raises `Shown` / `Hidden` on real transitions only.
+- `ICanvasTransition` — optional sibling component that animates the show/hide, implemented outside the Toolkit (`UIPanelTransition` of the VisualEffect package): the Toolkit must not reference that package. During an animated hide, `IsVisible` is already false while `Canvas.enabled` is still true: test `IsVisible`, never `Canvas.enabled`.
 
 ## Tutorial system
 

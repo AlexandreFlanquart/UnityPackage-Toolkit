@@ -1,3 +1,8 @@
+## [Unreleased]
+
+### Added
+- `ICanvasTransition`: a component implementing it next to a `CanvasHelper` animates `Show()` / `Hide()` (e.g. `UIPanelTransition` of the VisualEffect package). On hide, `IsVisible`, `Hidden` and the raycast blocking change at once, and the canvas is disabled when the animation ends. Without such a component, nothing changes
+
 ## [1.0.13] - 2026-12-11
 
 ### Added
