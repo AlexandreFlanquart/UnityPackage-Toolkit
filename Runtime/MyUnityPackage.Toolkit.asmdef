@@ -16,11 +16,6 @@
     "defineConstraints": [],
     "versionDefines": [
         {
-            "name": "I2.Loc",
-            "expression": "",
-            "define": "I2LOC_PRESENT"
-        },
-        {
             "name": "com.unity.inputsystem",
             "expression": "",
             "define": "MUP_INPUTSYSTEM"

@@ -23,13 +23,13 @@ namespace MyUnityPackage.Toolkit
         [Tooltip("Panel title.")]
         [SerializeField] private string title;
 
-        [Tooltip("Optional I2 Localization term overriding the title.")]
+        [Tooltip("Optional localization term (see ToolkitLocalization) overriding the title.")]
         [SerializeField] private string titleTerm;
 
         [Tooltip("Panel text.")]
         [SerializeField, TextArea(3, 8)] private string text;
 
-        [Tooltip("Optional I2 Localization term overriding the text.")]
+        [Tooltip("Optional localization term (see ToolkitLocalization) overriding the text.")]
         [SerializeField] private string textTerm;
 
         [Tooltip("Optional illustration, shown when there is no video.")]
@@ -49,11 +49,11 @@ namespace MyUnityPackage.Toolkit
         public string Id => string.IsNullOrEmpty(id) ? name : id;
         /// <summary>Raw title.</summary>
         public string Title => title;
-        /// <summary>Optional I2 term overriding <see cref="Title"/>.</summary>
+        /// <summary>Optional localization term overriding <see cref="Title"/>.</summary>
         public string TitleTerm => titleTerm;
         /// <summary>Raw text.</summary>
         public string Text => text;
-        /// <summary>Optional I2 term overriding <see cref="Text"/>.</summary>
+        /// <summary>Optional localization term overriding <see cref="Text"/>.</summary>
         public string TextTerm => textTerm;
         /// <summary>Optional illustration.</summary>
         public Sprite Image => image;

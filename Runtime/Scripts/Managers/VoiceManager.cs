@@ -5,7 +5,7 @@ namespace MyUnityPackage.Toolkit
 {
     /// <summary>
     /// Plays one voice at a time (instructions, dialogue lines). A new voice always interrupts the current one.
-    /// <see cref="VoiceLineSO"/> picks the clip matching the current I2 Localization language.
+    /// <see cref="VoiceLineSO"/> picks the clip matching <see cref="ToolkitLocalization.CurrentLanguage"/>.
     /// </summary>
     [DisallowMultipleComponent]
     public class VoiceManager : MonoBehaviour

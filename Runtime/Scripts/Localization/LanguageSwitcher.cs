@@ -1,77 +1,93 @@
+using System;
 using UnityEngine;
-#if I2LOC_PRESENT
-using I2.Loc;
 using UnityEngine.Events;
 using UnityEngine.UI;
-#endif
 
 namespace MyUnityPackage.Toolkit
 {
     /// <summary>
-    /// Syncs a set of UI toggles with I2 Localization's current language (no-op if I2 isn't installed).
+    /// Language choice of a settings screen: one toggle per language, synced with <see cref="ToolkitLocalization"/>.
+    /// The game must set its <c>LanguageGetter</c> and <c>LanguageSetter</c>.
     /// </summary>
     public class LanguageSwitcher : MonoBehaviour
     {
-#if I2LOC_PRESENT
-        [SerializeField] private Toggle[] toggles;
-        /// <summary>Language names matching each toggle. Falls back to the toggle's GameObject name if empty.</summary>
-        [SerializeField] private string[] languages;
+        [Tooltip("One toggle per language, usually in the same ToggleGroup. Leave one ticked: a group with none ticked " +
+                 "ticks its first toggle, which changes the language.")]
+        [SerializeField] private Toggle[] toggles = Array.Empty<Toggle>();
+        [Tooltip("Language code of each toggle, in the same order, e.g. \"fr\" or \"en\". \"fr\" also matches regional codes such as \"fr-FR\". Empty = the toggle's GameObject name.")]
+        [SerializeField] private string[] languages = Array.Empty<string>();
 
         private UnityAction<bool>[] _toggleListeners;
 
-        void Start()
+        private void Awake()
         {
             _toggleListeners = new UnityAction<bool>[toggles.Length];
             for (int i = 0; i < toggles.Length; i++)
             {
                 int index = i;
-                _toggleListeners[index] = isOn => { if (isOn) SetLanguage(GetLanguageName(index)); };
-                toggles[index].onValueChanged.AddListener(_toggleListeners[index]);
+                _toggleListeners[i] = isOn => { if (isOn) SetLanguage(GetLanguage(index)); };
+                toggles[i].onValueChanged.AddListener(_toggleListeners[i]);
             }
-            SyncToggles(LocalizationManager.CurrentLanguage);
-            LocalizationManager.OnLocalizeEvent.AddListener(OnLanguageChanged);
         }
 
-        void OnDestroy()
+        private void OnEnable()
         {
-            if (_toggleListeners != null)
+            ToolkitLocalization.LanguageChanged += Refresh;
+            Refresh();
+        }
+
+        // The game may set the LanguageGetter in an Awake that runs after this OnEnable.
+        private void Start() => Refresh();
+
+        private void OnDisable()
+        {
+            ToolkitLocalization.LanguageChanged -= Refresh;
+        }
+
+        private void OnDestroy()
+        {
+            if (_toggleListeners == null) return;
+            for (int i = 0; i < _toggleListeners.Length; i++)
             {
-                for (int i = 0; i < toggles.Length && i < _toggleListeners.Length; i++)
-                {
-                    if (_toggleListeners[i] != null)
-                        toggles[i].onValueChanged.RemoveListener(_toggleListeners[i]);
-                }
+                if (toggles[i] != null) toggles[i].onValueChanged.RemoveListener(_toggleListeners[i]);
             }
-            LocalizationManager.OnLocalizeEvent.RemoveListener(OnLanguageChanged);
         }
 
-        private void OnLanguageChanged()
+        /// <summary>Changes the game's language (language code, e.g. "fr"). Can be wired to a UnityEvent.</summary>
+        public void SetLanguage(string languageCode)
         {
-            SyncToggles(LocalizationManager.CurrentLanguage);
+            ToolkitLocalization.SetLanguage(languageCode);
         }
 
-        private void SyncToggles(string currentLanguage)
+        /// <summary>Ticks the toggle of the current language. Changes nothing when no toggle matches it.</summary>
+        public void Refresh()
         {
+            string current = ToolkitLocalization.CurrentLanguage;
+            if (string.IsNullOrEmpty(current)) return;
+
+            // With every toggle off, their ToggleGroup would tick the first one and change the language.
+            int selected = FindToggle(current);
+            if (selected < 0) return;
+
+            for (int i = 0; i < toggles.Length; i++) toggles[i].SetIsOnWithoutNotify(i == selected);
+        }
+
+        // The exact code first ("zh-TW"), then a toggle covering its regions ("fr" for "fr-FR").
+        private int FindToggle(string languageCode)
+        {
+            int regional = -1;
             for (int i = 0; i < toggles.Length; i++)
             {
-                toggles[i].SetIsOnWithoutNotify(GetLanguageName(i) == currentLanguage);
+                string language = GetLanguage(i);
+                if (string.Equals(languageCode, language, StringComparison.OrdinalIgnoreCase)) return i;
+                if (regional < 0 && languageCode.StartsWith(language + "-", StringComparison.OrdinalIgnoreCase)) regional = i;
             }
+            return regional;
         }
 
-        /// <summary>Returns the language name for a toggle index, using the languages array if set, otherwise the toggle's GameObject name.</summary>
-        private string GetLanguageName(int index)
+        private string GetLanguage(int index)
         {
-            if (languages != null && index < languages.Length && !string.IsNullOrEmpty(languages[index]))
-                return languages[index];
-            return toggles[index].name;
+            return index < languages.Length && !string.IsNullOrEmpty(languages[index]) ? languages[index] : toggles[index].name;
         }
-
-        /// <summary>Sets the active I2 Localization language and logs the change.</summary>
-        public void SetLanguage(string languageName)
-        {
-            LocalizationManager.CurrentLanguage = languageName;
-            MUPLogger.Info("Language changed to " + languageName);
-        }
-#endif
     }
 }

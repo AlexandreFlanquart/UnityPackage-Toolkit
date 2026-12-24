@@ -23,10 +23,10 @@ namespace MyUnityPackage.Toolkit
                  "An inactive target skips the step.")]
         [SerializeField] private Transform target;
 
-        [Tooltip("Text shown in the bubble (used when no localization term is set or I2 is absent).")]
+        [Tooltip("Text shown in the bubble (used when no localization term is set or its translation is unknown).")]
         [SerializeField, TextArea(2, 5)] private string text;
 
-        [Tooltip("Optional I2 Localization term. Overrides the text when I2 is installed and the term exists.")]
+        [Tooltip("Optional localization term, translated by the game through ToolkitLocalization. Overrides the text when it is known.")]
         [SerializeField] private string localizationTerm;
 
         [Tooltip("Optional voice line read by the speaker button (or automatically if the manager says so).")]
@@ -40,7 +40,7 @@ namespace MyUnityPackage.Toolkit
 
         [Tooltip("NextButton: the bubble's Next button. TapTarget: the tap goes through the hole to the target " +
                  "(its Button, or a world object) and advances the step. TapAnywhere: any tap outside the bubble " +
-                 "reaches the game and advances the step.")]
+                 "reaches the game and advances the step (needs Dim Screen off).")]
         [SerializeField] private TutorialAdvance advanceOn = TutorialAdvance.NextButton;
 
         [Tooltip("Dims the screen and blocks every tap outside the hole. Off = nothing is dimmed or blocked " +
@@ -57,7 +57,7 @@ namespace MyUnityPackage.Toolkit
         public Transform Target => target;
         /// <summary>Raw text of the bubble.</summary>
         public string Text => text;
-        /// <summary>Optional I2 Localization term overriding <see cref="Text"/>.</summary>
+        /// <summary>Optional localization term overriding <see cref="Text"/>.</summary>
         public string LocalizationTerm => localizationTerm;
         /// <summary>Optional voice line of the step.</summary>
         public VoiceLineSO Voice => voice;
