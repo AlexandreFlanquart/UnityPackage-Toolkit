@@ -17,6 +17,9 @@ namespace MyUnityPackage.Toolkit
         /// <summary>Whether this UI is currently shown.</summary>
         public bool IsVisible => Helper.IsVisible;
 
+        /// <summary>False to refuse <see cref="UINavigator.Back"/> (e.g. a mandatory update, a loading).</summary>
+        public virtual bool CanGoBack => true;
+
         protected virtual void Awake()
         {
             canvasHelper = GetComponent<CanvasHelper>();
