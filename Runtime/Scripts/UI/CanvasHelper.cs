@@ -20,6 +20,8 @@ namespace MyUnityPackage.Toolkit
         private bool transitionFetched;
         // Hide requested, canvas still enabled until the transition ends.
         private bool isHiding;
+        // A Show/Hide came before Awake (from another script's Awake): it wins over hideOnStart.
+        private bool stateRequested;
 
         /// <summary>The managed <see cref="Canvas"/> component.</summary>
         public Canvas Canvas
@@ -63,6 +65,8 @@ namespace MyUnityPackage.Toolkit
 
         private void Awake()
         {
+            if (stateRequested) return;
+
             // Apply explicitly (not just when hideOnStart is true) so Canvas.enabled and CanvasGroup
             // never start out of sync with each other, even if left inconsistent in the Inspector/prefab.
             Show(!hideOnStart, instant: true);
@@ -84,7 +88,25 @@ namespace MyUnityPackage.Toolkit
         {
             MUPLogger.Info($"CanvasHelper: {(pShow ? "show" : "hide")} '{name}'.", this);
 
+            if (!stateRequested)
+            {
+                stateRequested = true;
+                // The canvas may be authored enabled: a Show starts from hidden, so it is played and announced.
+                if (pShow && !instant) Apply(false, false, true);
+                else instant = true;
+            }
+
             bool changed = IsVisible != pShow;
+            Apply(pShow, changed, instant);
+
+            // Only real transitions are announced: a second Show() on a shown canvas raises nothing.
+            if (!changed) return;
+            if (pShow) Shown?.Invoke();
+            else Hidden?.Invoke();
+        }
+
+        private void Apply(bool pShow, bool changed, bool instant)
+        {
             CanvasGroup.interactable = pShow;
             CanvasGroup.blocksRaycasts = pShow;
 
@@ -107,11 +129,6 @@ namespace MyUnityPackage.Toolkit
                     Transition.PlayHide(OnHideTransitionEnded);
                 }
             }
-
-            // Only real transitions are announced: a second Show() on a shown canvas raises nothing.
-            if (!changed) return;
-            if (pShow) Shown?.Invoke();
-            else Hidden?.Invoke();
         }
 
         private void OnHideTransitionEnded()

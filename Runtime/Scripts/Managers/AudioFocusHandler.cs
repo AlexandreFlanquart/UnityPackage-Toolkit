@@ -13,6 +13,10 @@ namespace MyUnityPackage.Toolkit
         [Tooltip("When true, all audio is paused while the app is in the background or out of focus.")]
         [SerializeField] private bool pauseOnFocusLoss = true;
 
+        // True while the pause comes from this handler: a pause the game had already set (pause menu) is not lifted.
+        // One set by the game's own OnApplicationPause can come after ours, and is then lifted on return.
+        private bool _pausedListener;
+
         private void Awake()
         {
             ServiceLocator.AddService<AudioFocusHandler>(gameObject, true);
@@ -20,6 +24,8 @@ namespace MyUnityPackage.Toolkit
 
         private void OnDestroy()
         {
+            // Destroyed while in the background (scene change): nobody else would resume the audio.
+            SetAudioPaused(false);
             ServiceLocator.RemoveService<AudioFocusHandler>(this);
         }
 
@@ -41,6 +47,9 @@ namespace MyUnityPackage.Toolkit
 
         private void SetAudioPaused(bool paused)
         {
+            if (paused ? AudioListener.pause : !_pausedListener) return;
+
+            _pausedListener = paused;
             AudioListener.pause = paused;
             MUPLogger.Info($"AudioFocusHandler: AudioListener.pause = {paused}.");
         }

@@ -78,7 +78,8 @@ namespace MyUnityPackage.Toolkit
         {
             BuildMode();
             ConfigureSlider();
-            ResetTimer(false);
+            // Play() may have been called before this Awake, from another script's Awake.
+            if (!isRunning) ResetTimer(false);
         }
 
         private void OnValidate()

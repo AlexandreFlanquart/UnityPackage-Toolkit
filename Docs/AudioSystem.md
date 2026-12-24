@@ -112,7 +112,7 @@ music.StopAll();
 
 **File:** [`Runtime/Scripts/ScriptableObjects/Sound/VoiceLineSO.cs`](../Runtime/Scripts/ScriptableObjects/Sound/VoiceLineSO.cs)
 
-**Create → MyUnityPackage → Audio → VoiceLine.** One `{ languageCode, clip }` entry per language. With I2 Localization (`I2LOC_PRESENT`), `GetClip()` returns the entry matching `LocalizationManager.CurrentLanguageCode` (`"fr"` also matches `"fr-FR"`); otherwise, or when the language is missing (warning), the first entry.
+**Create → MyUnityPackage → Audio → VoiceLine.** One `{ languageCode, clip }` entry per language. `GetClip()` returns the entry matching the language given by the game through [`ToolkitLocalization`](Localization.md) (`"fr"` also matches `"fr-FR"`); otherwise, or when the language is missing (warning), the first entry.
 
 ### VoiceAgent — voices without code
 
@@ -193,7 +193,7 @@ One per bus: `bus`, `slider` (required), optional `volumeText`, `muteButton` (im
 
 **File:** [`Runtime/Scripts/Managers/AudioFocusHandler.cs`](../Runtime/Scripts/Managers/AudioFocusHandler.cs)
 
-Pauses the `AudioListener` when the application loses focus or is suspended (`OnApplicationPause` on mobile, `OnApplicationFocus` on desktop).
+Pauses the `AudioListener` when the application loses focus or is suspended (`OnApplicationPause` on mobile, `OnApplicationFocus` on desktop). It only lifts the pause it set itself: audio the game had already paused (pause menu) stays paused when the player comes back. A pause set by the game in its own `OnApplicationPause` may come after this one and is then lifted: set it again on return.
 
 ## Import settings (mobile)
 
