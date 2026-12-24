@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Namespace:** `MyUnityPackage.Toolkit`
 - **Assembly:** `MyUnityPackage.Toolkit` (`Runtime/MyUnityPackage.Toolkit.asmdef`)
 - **Min Unity version:** 6000.0
-- **No external mandatory dependencies** — I2 Localization and the Input System are optional (see below)
+- **No external mandatory dependencies** — the game's localization and the Input System are optional (see below)
 
 ## Project layout
 
@@ -18,11 +18,11 @@ Runtime/Scripts/
 ├── Managers/        AudioManager*, MusicManager, SFXManager, VoiceManager,
 │                    AudioFocusHandler
 ├── Audio/           AudioUpdater, VoiceAgent, RandomIntervalSound, OneShotSound, SoundHandle
-├── UI/              CanvasHelper, ICanvasTransition, UI_Base, SafeAreaFitter, UIPointer*
+├── UI/              CanvasHelper, ICanvasTransition, UI_Base, UINavigator, SafeAreaFitter, UIPointer*
 ├── Tutorial/        TutorialManager, TutorialSequence, TutorialStep, TutorialPanel,
 │                    TutorialPopup, SpotlightMask, TutorialLayout*
 ├── ObjectPool/      MUP_ObjectPool, MUP_ObjectPoolLocator
-├── Localization/    LanguageSwitcher (#if I2LOC_PRESENT)
+├── Localization/    ToolkitLocalization*, LanguageSwitcher
 ├── Utils/           MUPLogger*, TimerHandler, SceneLoader, ProjectVersionDisplay
 └── ScriptableObjects/
     ├── AudioConfig/    AudioConfigSO (mixer, default groups and volumes)
@@ -30,7 +30,7 @@ Runtime/Scripts/
 Runtime/Prefabs/     TutorialCanvas (default look; games restyle it through a prefab variant)
 Runtime/Animations/  TutorialHandTap + TutorialHand controller (tapping hand of the prefab, unscaled time)
 Runtime/Sprites/     TutorialRoundedRect (9-sliced, used by the prefab), TutorialHand (pivot on the fingertip), TutorialRipple
-Tests/Editor/        EditMode tests (TutorialLayout, ServiceLocator)
+Tests/Editor/        EditMode tests; `UnityMessage.Send` calls Awake / LateUpdate..., which EditMode never runs
 Samples~/Scripts/    Usage examples — do not treat as authoritative architecture
 Docs/                Human-readable docs per system
 ```
@@ -57,8 +57,8 @@ MUPLogger.Info("debug", editorOnly: true); // not printed in builds (the message
 ```
 `MinimumLevel` defaults to `Debug` in the Editor and `Warning` in builds: Info/Debug logs are not printed in a build unless the game lowers it at startup.
 
-### Optional I2 Localization
-The define `I2LOC_PRESENT` is set automatically via `versionDefines` in the asmdef when the `I2.Loc` assembly is present in the project. Guard all I2 code with `#if I2LOC_PRESENT`. Do **not** add `I2.Loc` to `references` in the asmdef.
+### Localization
+`ToolkitLocalization` holds delegates set by the game (`Translator`, `LanguageGetter`, `LanguageSetter`); all toolkit code goes through it. Never call a localization plugin from the package: I2 is installed under `Assets` without an assembly definition, so no asmdef can reference it, and `versionDefines` only detects packages.
 
 ### Optional Input System
 The asmdef references `Unity.InputSystem` by GUID and defines `MUP_INPUTSYSTEM` through `versionDefines` when `com.unity.inputsystem` is installed. Guard Input System code with `#if MUP_INPUTSYSTEM && ENABLE_INPUT_SYSTEM` and give an `#elif ENABLE_LEGACY_INPUT_MANAGER` fallback (see `TutorialManager.ReadPointer`).
@@ -104,10 +104,15 @@ MUP_ObjectPoolLocator.Get<Bullet>().Release(bullet); // never Destroy()
 (`Action<T>`) receive the instance so pooled objects can reset their own state (position, rotation, particles)
 when reused — do this on get, not in `Awake`/`OnEnable` (pooled instances only run those once).
 
+The pool counts its active instances itself (`active`), not through Unity's pool: instances destroyed with their scene
+must free their slot, and `Clear()` must not lose the active ones. The locator treats a pool whose parent was destroyed
+as absent, so a scene can register its pool again when it is reloaded.
+
 ## UI system
 
 - `UI_Base` — abstract base for all canvases; exposes `Show()` / `Hide()` / `IsVisible` via `CanvasHelper` (fetched in `Awake`, not `Start`).
-- `CanvasHelper` — requires `Canvas` + `CanvasGroup` on the same GameObject; toggles both `enabled` and `interactable`/`blocksRaycasts` together, always explicitly on `Awake` (not just when `hideOnStart` is true) so the two never start out of sync. Raises `Shown` / `Hidden` on real transitions only.
+- `CanvasHelper` — requires `Canvas` + `CanvasGroup` on the same GameObject; toggles both `enabled` and `interactable`/`blocksRaycasts` together, always explicitly on `Awake` (not just when `hideOnStart` is true) so the two never start out of sync. Raises `Shown` / `Hidden` on real transitions only. A `Show()` / `Hide()` received before `Awake` wins over `hideOnStart`; such a `Show()` starts from hidden, so the transition and `Shown` still play on a canvas authored enabled.
+- `UINavigator` — optional stack of screens (ServiceLocator). The visible screens are always derived from the stack in `Refresh()`: the top one, and the ones below as long as only overlays cover them. `Entry.isShown` is the state asked by the navigator: a `Hidden` received while it is true means the screen closed itself and leaves the stack. A destroyed screen raises nothing: `Update` looks for it.
 - `ICanvasTransition` — optional sibling component that animates the show/hide, implemented outside the Toolkit (`UIPanelTransition` of the VisualEffect package): the Toolkit must not reference that package. During an animated hide, `IsVisible` is already false while `Canvas.enabled` is still true: test `IsVisible`, never `Canvas.enabled`.
 
 ## Tutorial system
@@ -117,7 +122,7 @@ Full reference: `Docs/TutorialSystem.md`.
 - Content lives on **scene components** on the screen root (`TutorialSequence` for the spotlight, `TutorialPanel` for the first-visit panel), not in ScriptableObjects: steps reference scene `RectTransform`s directly.
 - `TutorialManager` (ServiceLocator, on the `TutorialCanvas` prefab) plays one tutorial at a time from a queue; the seen check runs when a request's turn comes. A tutorial whose owner is disabled/destroyed, or whose screen (`CanvasHelper` on the owner or a parent, via `TutorialScreen`) is hidden, is interrupted and not marked as seen. `playOnFirstShow` plays on that screen's `Shown`.
 - Seen list = `HashSet<string>` of ids, in memory only: the game restores with `SetSeen` (no event) and saves on `SeenChanged` (same pattern as `AudioManager.VolumeChanged`). `waitForSeenRestore` holds the queue until the first `SetSeen`.
-- `SpotlightMask` is a `Graphic` (with `[RequireComponent(typeof(CanvasRenderer))]`: uGUI 2.0's `Graphic` no longer adds it) drawing the dim as a mesh around a rounded hole, plus a frame (no stencil, no third-party Unmask), and an `ICanvasRaycastFilter`. The manager drives it with `Tick()` in its `LateUpdate`.
+- `SpotlightMask` is a `Graphic` (with `[RequireComponent(typeof(CanvasRenderer))]`: uGUI 2.0's `Graphic` no longer adds it) drawing the dim as a mesh around a rounded hole, plus a frame (no stencil, no third-party Unmask), and an `ICanvasRaycastFilter`. The manager drives it with `Tick()` in its `LateUpdate`. A target off camera has no hole until `Tick()` sees it.
 - The bubble is placed from `mask.TargetHole` (destination), never from the animated `mask.Hole`: otherwise it slides and its Auto side flips mid-move. It stays at alpha 0 while `mask.IsMoving`, then fades in (`TutorialPopup.SetAlpha`, CanvasGroup).
 - Bubble placement is pure logic in `TutorialLayout` (static, tested): change it there and extend `Tests/Editor/TutorialLayoutTests`.
 - The manager stops only voices it started (`VoiceManager.PlayId`).

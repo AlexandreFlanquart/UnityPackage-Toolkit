@@ -54,6 +54,7 @@ ServiceLocator.Clear(); // Removes all services from the cache
 - **Optional registration**: `AddService()` is useful for optimization or explicit control
 
 ## Notes
+- A service that is not found is searched again in the whole scene at each call. Keep the reference in `Start`; in an `Update`, test an optional service with `Exists<T>()`, which only reads the cache.
 - If you change scenes, cached references may become invalid depending on your lifecycle; call `ServiceLocator.Clear()` when appropriate.
 - If you have multiple instances of the same service type, prefer explicit `AddService()` to control which one is returned.
 
