@@ -2,9 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-#if I2LOC_PRESENT
-using I2.Loc;
-#endif
 
 namespace MyUnityPackage.Toolkit
 {
@@ -77,6 +74,9 @@ namespace MyUnityPackage.Toolkit
         private TutorialAdvance _tapAdvance;  // TapTarget/TapAnywhere when the step waits for a polled tap, else NextButton
         private bool _tapPressed;             // a valid press (on the target / outside the UI) started during this step
         private bool _pointerDown;            // pointer state seen at the previous poll
+        private bool _waitsForTarget;         // TapTarget step, whether its tap is polled or listened to on a Button
+        private CanvasHelper _targetScreen;   // screen or popup holding the target, or null
+        private bool _targetScreenSeen;       // that screen was shown during this step: it may also open later
 
         /// <summary>Raised when a tutorial starts, with its id.</summary>
         public event Action<string> TutorialStarted;
@@ -134,6 +134,14 @@ namespace MyUnityPackage.Toolkit
                 return;
             }
 
+            // The target to tap was hidden or destroyed (object collected, popup closed): nothing left to tap.
+            if (_waitsForTarget && IsTargetGone())
+            {
+                MUPLogger.Info($"TutorialManager: '{_currentId}' step {_stepIndex} advances, its target is gone.", this);
+                Next();
+                return;
+            }
+
             if (_sequence != null)
             {
                 float deltaTime = Time.unscaledDeltaTime;
@@ -143,6 +151,16 @@ namespace MyUnityPackage.Toolkit
                 PlaceHand();
                 PollTap();
             }
+        }
+
+        private bool IsTargetGone()
+        {
+            if (!IsShown(_sequence.Steps[_stepIndex].Target)) return true;
+            if (_targetScreen == null) return false;
+            if (!_targetScreen.IsVisible) return _targetScreenSeen;
+
+            _targetScreenSeen = true;
+            return false;
         }
 
         // LateUpdate runs after the EventSystem: the tap has already reached the target (UI Button, world object)
@@ -321,6 +339,8 @@ namespace MyUnityPackage.Toolkit
             _sequence = sequence;
             MUPLogger.Info($"TutorialManager: start spotlight '{sequence.Id}' ({sequence.Steps.Count} steps).", sequence);
             TutorialStarted?.Invoke(sequence.Id);
+            if (_sequence != sequence) return; // ended by a TutorialStarted listener
+
             spotlightMask.gameObject.SetActive(true);
             ShowStep(0, true);
         }
@@ -356,12 +376,22 @@ namespace MyUnityPackage.Toolkit
                 MUPLogger.Warning($"TutorialManager: '{_sequence.Id}' step {index} waits for a tap on its target but has none, Next is used instead.", _sequence);
                 advance = TutorialAdvance.NextButton;
             }
+            if (advance == TutorialAdvance.TapAnywhere && step.DimScreen)
+            {
+                MUPLogger.Warning($"TutorialManager: '{_sequence.Id}' step {index} waits for a tap anywhere but its dim layer blocks every tap, Next is used instead. Untick Dim Screen.", _sequence);
+                advance = TutorialAdvance.NextButton;
+            }
 
+            _waitsForTarget = advance == TutorialAdvance.TapTarget;
+            _targetScreen = _waitsForTarget ? TutorialScreen.Of(step.Target) : null;
+            _targetScreenSeen = _targetScreen != null && _targetScreen.IsVisible;
             // TapTarget: a target Button is listened to, any other target (world object, plain UI) is polled.
-            spotlightMask.PassThroughHole = advance == TutorialAdvance.TapTarget;
-            bool listensButton = advance == TutorialAdvance.TapTarget && ListenTargetButton(step.Target);
+            spotlightMask.PassThroughHole = _waitsForTarget;
+            bool listensButton = _waitsForTarget && ListenTargetButton(step.Target);
             _tapAdvance = listensButton ? TutorialAdvance.NextButton : advance;
             _tapPressed = false;
+            // A finger still down from the previous step is not a new press.
+            _pointerDown = ReadPointer(out bool down, out _, out _, out _) && down;
 
             _currentVoice = step.Voice;
             bubble.SetTexts(null, Localize(step.Text, step.LocalizationTerm));
@@ -380,7 +410,9 @@ namespace MyUnityPackage.Toolkit
         }
 
         // A step whose target is hidden is skipped (feature not unlocked, other platform...).
-        private static bool IsPlayable(TutorialStep step) => step.Target == null || step.Target.gameObject.activeInHierarchy;
+        private static bool IsPlayable(TutorialStep step) => step.Target == null || IsShown(step.Target);
+
+        private static bool IsShown(Transform target) => target != null && target.gameObject.activeInHierarchy;
 
         // "2/5" over the steps that will actually play, so a skipped step does not leave a gap.
         private void SetStepCounter(IReadOnlyList<TutorialStep> steps, int index)
@@ -402,6 +434,7 @@ namespace MyUnityPackage.Toolkit
             _panel = tutorialPanel;
             MUPLogger.Info($"TutorialManager: show panel '{tutorialPanel.Id}'.", tutorialPanel);
             TutorialStarted?.Invoke(tutorialPanel.Id);
+            if (_panel != tutorialPanel) return; // ended by a TutorialStarted listener
 
             spotlightMask.ClearTarget();
             spotlightMask.Dim = true;
@@ -456,6 +489,8 @@ namespace MyUnityPackage.Toolkit
             _currentVoice = null;
             _tapAdvance = TutorialAdvance.NextButton;
             _tapPressed = false;
+            _waitsForTarget = false;
+            _targetScreen = null;
             HideAll();
         }
 
@@ -536,14 +571,8 @@ namespace MyUnityPackage.Toolkit
 
         private static string Localize(string text, string term)
         {
-#if I2LOC_PRESENT
-            if (!string.IsNullOrEmpty(term))
-            {
-                string translation = LocalizationManager.GetTranslation(term);
-                if (!string.IsNullOrEmpty(translation)) return translation;
-            }
-#endif
-            return text;
+            string translation = ToolkitLocalization.Translate(term);
+            return string.IsNullOrEmpty(translation) ? text : translation;
         }
     }
 }

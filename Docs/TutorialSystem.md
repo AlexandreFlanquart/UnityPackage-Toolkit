@@ -31,11 +31,11 @@ No offsets to tune: the hole follows its target every frame (moving, animated, r
 | Step field | Role |
 |---|---|
 | `target` | Element to highlight: a UI `RectTransform`, or a world `Transform` (see *Gameplay tutorials*). Empty = centered bubble without a hole (intro, conclusion). An **inactive** target skips the step (feature not unlocked yet...). |
-| `text` / `localizationTerm` | Bubble text. The I2 term wins when I2 Localization is installed and the term exists. |
+| `text` / `localizationTerm` | Bubble text. The term wins when the game translates it (see [Localization](Localization.md)). |
 | `voice` | Optional `VoiceLineSO`, read by the speaker button (or automatically, see `autoPlayVoice`). |
 | `bubbleSide` | `Auto` (most free space; ties: Bottom, Top, Right, Left) or a forced side, still clamped inside the screen. |
 | `padding` | Space around the target inside the hole. |
-| `advanceOn` | `NextButton`: the bubble's Next. `TapTarget`: Next is hidden, the tap goes through the hole to the target and advances the step (a target `Button` advances on its own `onClick`; any other target on a tap that starts inside the hole). `TapAnywhere`: Next is hidden, any tap that reaches the game (not caught by UI, the bubble included) advances the step. |
+| `advanceOn` | `NextButton`: the bubble's Next. `TapTarget`: Next is hidden, the tap goes through the hole to the target and advances the step (a target `Button` advances on its own `onClick`; any other target on a tap that starts inside the hole). `TapAnywhere`: Next is hidden, any tap that reaches the game (not caught by UI, the bubble included) advances the step; it needs `dimScreen` off, since the dim layer catches every tap (otherwise Next is shown and a warning logged). A `TapTarget` step also advances when its target is hidden or destroyed, or when the popup holding it closes. |
 | `dimScreen` | On (default): the screen is dimmed and taps outside the hole are blocked. Off: nothing is dimmed or blocked; the target still places the bubble and the hand. |
 | `showHand` / `handOffset` | Shows the animated tapping hand, fingertip on the target's center plus `handOffset` (canvas units). |
 
@@ -49,7 +49,7 @@ A tap is judged where it **starts** (inside the hole, or outside the UI) and adv
 
 Steps chain **action after action**: a step advances on the player's tap itself, never at the end of the action it starts (the player walks while the next step shows). No gameplay code talks to the tutorial.
 
-- **World target**: any `Transform` outside a Canvas. The hole surrounds the bounds of its first `Renderer` (searched in children), else its first `Collider2D`, else its position, projected by `TutorialManager.worldCamera` (empty = `Camera.main`). It follows the object and the camera every frame. Point the target at the visual (e.g. the character's `Visual` child) rather than a root holding unrelated renderers.
+- **World target**: any `Transform` outside a Canvas. The hole surrounds the bounds of its first `Renderer` (searched in children), else its first `Collider2D`, else its position, projected by `TutorialManager.worldCamera` (empty = `Camera.main`). It follows the object and the camera every frame; a target behind the camera gets its hole once it is visible. Point the target at the visual (e.g. the character's `Visual` child) rather than a root holding unrelated renderers.
 - **Freezing the player**: a dimmed step blocks every tap outside the hole, as long as the game's world input ignores taps caught by UI. The Controller's `ClickToMoveController2D` does it (`ignoreClicksOverUI`); a custom input checks [`UIPointer.IsOverUI`](../Runtime/Scripts/UI/UIPointer.cs) before acting. Without that check the dim layer is only visual: a click read straight from the Input System goes through every UI.
 - **Taps** are read from the Input System when the package is present (`MUP_INPUTSYSTEM`), otherwise from the legacy Input (touches simulate the mouse). The scene needs an `EventSystem`.
 
@@ -69,7 +69,7 @@ Step 1 does not freeze the player on purpose: the expected tap is the move itsel
 | Field | Role |
 |---|---|
 | `id`, `playOnFirstEnable`, `playOnFirstShow` | Same as `TutorialSequence`. |
-| `title` / `titleTerm`, `text` / `textTerm` | Texts, with optional I2 terms. |
+| `title` / `titleTerm`, `text` / `textTerm` | Texts, with optional [localization](Localization.md) terms. |
 | `image` | Illustration, shown when there is no video. |
 | `video` | `VideoClip`, played muted in a loop. |
 | `videoUrl` | Path relative to `StreamingAssets` (or a full `http(s)://` URL). Wins over `video`. **Required on WebGL**, where `VideoClip` assets are not supported. |

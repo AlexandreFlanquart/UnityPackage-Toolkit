@@ -91,7 +91,13 @@ namespace MyUnityPackage.Toolkit
             _worldRenderer = _uiTarget == null && target != null ? target.GetComponentInChildren<Renderer>() : null;
             _worldCollider = _uiTarget == null && target != null && _worldRenderer == null ? target.GetComponentInChildren<Collider2D>() : null;
             _padding = padding;
-            if (!TryGetTargetRect(out Rect targetRect)) return;
+            if (!TryGetTargetRect(out Rect targetRect))
+            {
+                // Off camera for now: no hole left on the previous target, Tick opens one when it becomes visible.
+                _hasHole = false;
+                SetVerticesDirty();
+                return;
+            }
 
             _targetHole = targetRect;
             if (instant || !_hasHole || moveDuration <= 0f)
@@ -123,9 +129,18 @@ namespace MyUnityPackage.Toolkit
         /// <summary>Follows the target (moving, animated or resized) and advances the hole animation. Call once per frame.</summary>
         public void Tick(float unscaledDeltaTime)
         {
-            if (!_hasHole || !TryGetTargetRect(out Rect targetRect)) return;
+            if (!TryGetTargetRect(out Rect targetRect)) return;
 
             _targetHole = targetRect;
+            if (!_hasHole)
+            {
+                _hole = targetRect;
+                _moveTime = moveDuration;
+                _hasHole = true;
+                SetVerticesDirty();
+                return;
+            }
+
             Rect hole = targetRect;
             if (_moveTime < moveDuration)
             {
