@@ -1,7 +1,31 @@
-## [Unreleased]
+## [1.0.14] - 2026-12-24
+
+⚠️ Breaking:
+- `LanguageSwitcher` works without I2 and expects language codes (`fr`) instead of language names (`French`). Migration: fill `Languages` with codes, or name the toggles after them
+- I2 Localization now goes through `ToolkitLocalization`. The `I2LOC_PRESENT` define was never set for an I2 installed under `Assets`, so the tutorial terms, the `VoiceLineSO` languages and `LanguageSwitcher` were ignored. Migration: add the setup script of `Docs/Localization.md` to the game
+- `SceneLoader`: disabling the component drops the request in progress, which used to finish and raise `OnLoadingEvent`. Migration: keep it enabled until `OnLoadingEvent`
 
 ### Added
 - `ICanvasTransition`: a component implementing it next to a `CanvasHelper` animates `Show()` / `Hide()` (e.g. `UIPanelTransition` of the VisualEffect package). On hide, `IsVisible`, `Hidden` and the raycast blocking change at once, and the canvas is disabled when the animation ends. Without such a component, nothing changes
+- `UINavigator` (`Docs/UISystem.md`): optional stack of `UI_Base` screens with `Open`, `OpenOverlay` (popup) and `Back`, wired to the Android back button and Escape. `BackAtRoot` is raised on the first screen, and a screen refuses the back with `UI_Base.CanGoBack`. Screens shown with `Show()` alone are not affected
+- `ToolkitLocalization` (`Docs/Localization.md`): the game gives its translation and language functions once at startup (I2 or any other localization)
+- `SceneLoader`: `Progress` (0 to 1) and an optional active scene, in the Inspector and in `LoadSceneList`
+- EditMode tests for the object pool, `UINavigator`, `ToolkitLocalization`, `TutorialManager`, `SpotlightMask` and calls received before `Awake`
+
+### Changed
+- `SceneLoader` runs its requests one after the other instead of overlapping them
+
+### Fixed
+- `TutorialManager`: calling `Skip()` or `Close()` from `TutorialStarted` left a panel on screen with dead buttons, or threw for a spotlight
+- `TutorialManager`: a `TapTarget` step whose target is hidden, destroyed or in a popup that closes now advances instead of blocking the player; a `TapAnywhere` step with `Dim Screen` on shows the Next button (its dim layer blocked every tap)
+- `TutorialManager`: a finger still down when a step starts no longer counts as a tap on that step
+- `SpotlightMask`: a world target behind the camera when its step starts now gets its hole once it is visible, and no longer leaves the hole on the previous target
+- `MUP_ObjectPool`: instances destroyed by a scene change no longer make `Get()` / `Clear()` throw nor count in `maxSizeActive`, and `Clear()` keeps counting the active instances
+- `MUP_ObjectPoolLocator`: a pool whose parent was destroyed is treated as absent, so `Add` no longer throws when its scene is loaded again
+- `SceneLoader`: unloading a scene that is not loaded no longer cancels the request, and adding the component by code no longer throws
+- `CanvasHelper`: a `Show()` / `Hide()` called before its `Awake` is no longer overridden by `Hide On Start`, and raises `Shown` even on a canvas left enabled in the prefab
+- `TimerHandler`: a `Play()` called before its `Awake` is no longer cancelled
+- `AudioFocusHandler`: coming back to the app no longer resumes an audio the game had already paused, and destroying the handler in the background no longer leaves the audio paused
 
 ## [1.0.13] - 2026-12-11
 
