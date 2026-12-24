@@ -24,16 +24,24 @@ namespace MyUnityPackage.Toolkit
         /// <exception cref="InvalidOperationException">No pool of this type was registered via <see cref="Add{T}"/>.</exception>
         public static MUP_ObjectPool<T> Get<T>() where T : Component
         {
-            var poolType = typeof(T);
+            if (TryGetLive(out MUP_ObjectPool<T> pool)) return pool;
 
-            if (poolDictionary.TryGetValue(poolType, out var cached))
-            {
-                return (MUP_ObjectPool<T>)cached;
-            }
-
-            var message = $"MUP_ObjectPoolLocator: no pool registered for type {poolType.Name}.";
+            var message = $"MUP_ObjectPoolLocator: no pool registered for type {typeof(T).Name}.";
             MUPLogger.Error(message);
             throw new InvalidOperationException(message);
+        }
+
+        // Forgets a pool whose parent was destroyed with its scene, so the scene can register a new one when it comes back.
+        private static bool TryGetLive<T>(out MUP_ObjectPool<T> pool) where T : Component
+        {
+            pool = null;
+            if (!poolDictionary.TryGetValue(typeof(T), out var registered)) return false;
+
+            pool = (MUP_ObjectPool<T>)registered;
+            if (!pool.IsParentDestroyed) return true;
+
+            Remove(pool);
+            return false;
         }
 
         /// <summary>Registers <paramref name="objectPool"/> under type <typeparamref name="T"/>.</summary>
@@ -46,7 +54,7 @@ namespace MyUnityPackage.Toolkit
             }
 
             var poolType = typeof(T);
-            if (poolDictionary.TryGetValue(poolType, out var existing) && existing != null)
+            if (TryGetLive(out MUP_ObjectPool<T> _))
             {
                 if (!replaceExisting)
                 {
@@ -78,8 +86,8 @@ namespace MyUnityPackage.Toolkit
             }
         }
 
-        /// <summary>Whether a pool is currently registered for <typeparamref name="T"/>.</summary>
-        public static bool Exists<T>() where T : Component => poolDictionary.ContainsKey(typeof(T));
+        /// <summary>Whether a pool is currently registered for <typeparamref name="T"/>. False once its parent was destroyed.</summary>
+        public static bool Exists<T>() where T : Component => TryGetLive(out MUP_ObjectPool<T> _);
 
         /// <summary>Clears every registered pool (destroying their idle pooled instances) and empties the registry.</summary>
         public static void Clear()

@@ -38,6 +38,9 @@ MUP_ObjectPool<Transform> cubes = new MUP_ObjectPool<Transform>();
 cubes.Initialize(10, 10, 20, parent.transform, cubePrefab.transform);
 ```
 
+### Scene changes
+Instances destroyed with their scene are forgotten: idle ones are skipped by `Get()`, active ones free their `maxSizeActive` slot. Once the pool's parent is destroyed, `MUP_ObjectPoolLocator` treats the pool as absent (`Exists` is false), so the scene can `Add` a new one when it comes back.
+
 ## Best practices
 - Always `Release()` objects back to the pool instead of `Destroy()` to keep allocations stable.
 - Ensure pooled objects reset their own state (position, rotation, enabled components, particles, etc.) when reused — do this in `OnGetPoolAction`, not by relying on `Awake`/`OnEnable` (pooled instances only run those once).

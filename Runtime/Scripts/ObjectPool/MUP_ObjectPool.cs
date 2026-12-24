@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
 
@@ -16,6 +17,11 @@ namespace MyUnityPackage.Toolkit
         private T prefab;
         private int maxSizeActive; // max active instances; 0 or less means no limit
 
+        // Checked-out instances. Unity's pool only counts them: it never learns that one was destroyed with its scene,
+        // and it forgets them on Clear().
+        private readonly HashSet<T> active = new HashSet<T>();
+        private static readonly Predicate<T> IsDestroyed = instance => instance == null;
+
         /// <summary>The underlying Unity <see cref="ObjectPool{T}"/>. Prefer <see cref="Get"/>/<see cref="Release"/> below.</summary>
         public ObjectPool<T> ObjectPool_ { get; private set; }
         /// <summary>Invoked with the instance fetched via <see cref="Get"/>, right before it is re-activated: reset its state here, so its <c>OnEnable</c> already sees the reset values.</summary>
@@ -27,12 +33,22 @@ namespace MyUnityPackage.Toolkit
 
         /// <summary>True once <see cref="Initialize"/> has been called successfully.</summary>
         public bool IsInitialized => ObjectPool_ != null;
-        /// <summary>Number of instances currently checked out via <see cref="Get"/>.</summary>
-        public int CountActive => ObjectPool_?.CountActive ?? 0;
+        /// <summary>Number of instances currently checked out via <see cref="Get"/>, without the ones destroyed since.</summary>
+        public int CountActive
+        {
+            get
+            {
+                active.RemoveWhere(IsDestroyed);
+                return active.Count;
+            }
+        }
         /// <summary>Number of instances currently sitting idle in the pool.</summary>
         public int CountInactive => ObjectPool_?.CountInactive ?? 0;
         /// <summary>Total instances tracked by the pool (active + inactive).</summary>
-        public int CountAll => ObjectPool_?.CountAll ?? 0;
+        public int CountAll => CountActive + CountInactive;
+
+        // The scene holding the pool was unloaded: the locator treats such a pool as absent.
+        internal bool IsParentDestroyed => IsInitialized && parent == null;
 
         /// <summary>
         /// Initializes the pool. Instances are still created lazily — the first <see cref="Get"/> calls
@@ -77,13 +93,18 @@ namespace MyUnityPackage.Toolkit
             if (ObjectPool_ == null)
                 throw new InvalidOperationException("Object pool not initialized");
 
-            if (maxSizeActive > 0 && ObjectPool_.CountActive >= maxSizeActive)
+            // CountActive looks for destroyed instances: only once the limit seems reached.
+            if (maxSizeActive > 0 && active.Count >= maxSizeActive && CountActive >= maxSizeActive)
             {
                 MUPLogger.Warning($"MUP_ObjectPool<{typeof(T).Name}>: Get() rejected, {maxSizeActive} active instances already reached.");
                 return null;
             }
 
-            return ObjectPool_.Get();
+            // Idle instances destroyed with their scene are dropped; an empty pool instantiates a new one.
+            T instance;
+            do instance = ObjectPool_.Get();
+            while (instance == null);
+            return instance;
         }
 
         /// <summary>Returns <paramref name="obj"/> to the pool. No-op if <c>null</c>.</summary>
@@ -100,18 +121,24 @@ namespace MyUnityPackage.Toolkit
 
         private void OnGetPool(T obj)
         {
+            if (obj == null) return;
+
+            active.Add(obj);
             OnGetPoolAction?.Invoke(obj);
             obj.gameObject.SetActive(true);
         }
 
         private void OnReleasePool(T obj)
         {
+            active.Remove(obj);
             OnReturnPoolAction?.Invoke(obj);
             obj.gameObject.SetActive(false);
         }
 
         private void OnDestroyPool(T obj)
         {
+            if (obj == null) return;
+
             OnDestroyPoolAction?.Invoke(obj);
             GameObject.Destroy(obj.gameObject);
         }
@@ -119,7 +146,7 @@ namespace MyUnityPackage.Toolkit
         private T AddObjectToPool()
         {
             T instance = GameObject.Instantiate(prefab, parent);
-            MUPLogger.Info($"MUP_ObjectPool<{typeof(T).Name}>: instantiated a new pooled instance ({ObjectPool_.CountAll + 1} total).", instance);
+            MUPLogger.Info($"MUP_ObjectPool<{typeof(T).Name}>: instantiated a new pooled instance ({CountAll + 1} total).", instance);
             return instance;
         }
 
